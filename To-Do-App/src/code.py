@@ -29,7 +29,7 @@ class ToDoApp:
                 password=password,
                 database=db_name
             )
-            print("Successfully connected to MySQL database '%s' as user '%s'", DB_NAME, username)
+            print("Successfully connected to MySQL database '%s' as user '%s'", db_name, username)
         except pymysql.Error as e:
             print("Database connection failed: %s", e)
             self.conn = None
