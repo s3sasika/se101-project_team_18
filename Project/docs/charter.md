@@ -113,11 +113,11 @@ The key goals are to:
 
 | Week | Focus | Deliverables |
 |------|--------|--------------|
-| **1** | Setup | Flask app, SQLite schema, HTML skeleton |
-| **2** | CRUD Logic | Implement `add`, `update`, `delete`, `today`, `tomorrow` |
-| **3** | Dashboard | Countdown display, upcoming deadlines |
-| **4** | Panic Meter + Polish | Panic logic, progress bar, Tailwind UI |
-| **5** | Test + Demo | Unit testing, cleanup, short demo video |
+| **1** | **Brainstorm & Plan** | Brainstorm project ideas, finalize concept (FML), draft project charter. |
+| **2** | **Setup** | Initialize Flask app, configure mySQL database, create basic HTML layout. |
+| **3** | **CRUD Logic** | Implement `add`, `update`, `delete`, `today`, and `tomorrow` functions. |
+| **4** | **Dashboard & Panic Meter** | Add countdown timers, progress bar, and panic meter; apply Tailwind styling. |
+| **5** | **Test & Demo** | Write test cases, refine UI, and record short demo video. |
 
 ---
 
