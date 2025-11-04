@@ -100,37 +100,7 @@ Each task is represented as:
 
 ---
 
-## 7. Traceability Matrix
-
-| User Need | Functional Requirement(s) | Test Case(s) |
-|------------|----------------------------|---------------|
-| UN-1 | FR-1, FR-3, FR-9 | TC-1, TC-2, TC-9 |
-| UN-2 | FR-4 | TC-4 |
-| UN-3 | FR-6, FR-7, FR-8 | TC-6, TC-7, TC-8 |
-| UN-4 | FR-4, FR-5 | TC-4, TC-5 |
-| UN-5 | FR-2, FR-10 | TC-2, TC-10 |
-
----
-
-## 8. Testing Plan Overview
-Each functional requirement will have at least one unit test verifying correct behavior and one negative test ensuring proper error handling.
-
-| ID | Test Objective | Expected Result |
-|----|-----------------|-----------------|
-| **TC-1** | Add a valid, unique task | Task added successfully |
-| **TC-2** | Attempt to add duplicate task | Error raised |
-| **TC-3** | Retrieve next due task | Returns earliest due task |
-| **TC-4** | Update an existing task | Task details updated |
-| **TC-5** | Delete an existing task | Task removed successfully |
-| **TC-6** | Get tasks due today | Returns only today’s tasks |
-| **TC-7** | Get tasks due tomorrow | Returns only tomorrow’s tasks |
-| **TC-8** | Update non-existent task | Error raised |
-| **TC-9** | Verify MySQL persistence | Data remains after reload |
-| **TC-10** | Verify all function responses under 2s | Performance check passed |
-
----
-
-## 9. Future Enhancements
+## 7. Future Enhancements
 - Multi-user support with login and user-specific task tables.  
 - Web-based or GUI interface for task management.  
 - Task reminders and notifications.  
