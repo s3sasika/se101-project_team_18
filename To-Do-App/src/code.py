@@ -8,6 +8,19 @@ import argparse
 DB_HOST = "riku.shoshin.uwaterloo.ca"
 DB_NAME = "SE101_Team_18"
 
+# database schema (table is already created):
+"""
+CREATE TABLE ToDoData (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    userid INT NOT NULL,
+    item VARCHAR(255),
+    type VARCHAR(255),
+    started DATETIME,
+    due DATETIME,
+    done DATETIME
+);
+"""
+
 # to-do app
 class ToDoApp:
     def __init__(self,username=None, password=None):
