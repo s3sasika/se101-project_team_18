@@ -6,16 +6,17 @@ import argparse
 
 # assuming this is constant
 DB_HOST = "riku.shoshin.uwaterloo.ca"
+DB_NAME = "SE101_Team_18"
 
 # to-do app
 class ToDoApp:
-    def __init__(self, db_name, username=None, password=None):
+    def __init__(self,username=None, password=None):
         print("Initializing ToDoApp")
         self.conn = None
         self.user_id = username
-        self.connect(db_name, username, password)
+        self.connect(username, password)
 
-    def connect(self, db_name, username=None, password=None):
+    def connect(self, username=None, password=None):
         """Establish a connection to the MySQL database."""
         print("connect() called with username=%s", username)
         if username is None:
@@ -27,9 +28,9 @@ class ToDoApp:
                 host=DB_HOST,
                 user=username,
                 password=password,
-                database=db_name
+                database=DB_NAME,
             )
-            print("Successfully connected to MySQL database '%s' as user '%s'", db_name, username)
+            print("Successfully connected to MySQL database '%s' as user '%s'", DB_NAME, username)
         except pymysql.Error as e:
             print("Database connection failed: %s", e)
             self.conn = None
@@ -86,8 +87,8 @@ def parse_args():
 def main():
     args = parse_args()
     print("Starting ToDoApp main()")
-    # db_name = se101_s3sasika
-    app = ToDoApp(db_name=args.database, username=args.username, password=args.password)
+
+    app = ToDoApp(username=args.username, password=args.password)
     if not app.conn:
         print("Application could not establish database connection")
 
