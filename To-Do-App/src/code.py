@@ -79,7 +79,6 @@ class ToDoApp:
 # cli entry point
 def parse_args():
     parser = argparse.ArgumentParser(description="To-Do Application MySQL Setup")
-    parser.add_argument('-d', '--database', help='MySQL database name')
     parser.add_argument('-p', '--password', help='MySQL password (optional, will prompt if missing)')
     parser.add_argument('-u', '--username', help='MySQL username')
     return parser.parse_args()
