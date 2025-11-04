@@ -46,7 +46,7 @@ The key goals are to:
 |------------|-------------|------------|
 | **Backend** | Flask (Python) | Lightweight and ideal for small web apps |
 | **Database** | mySQL | No setup required; works locally |
-| **Frontend** | HTML + Tailwind CSS + JS | Simple, quick UI with minimal boilerplate |
+| **Frontend** | Flask | Lightweight and ideal for small web apps |
 | **Deployment** | Localhost (optional: Render) | Easy testing and presentation |
 | **Version Control** | Git | Branching and merge workflow practice |
 
