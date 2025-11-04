@@ -13,7 +13,7 @@ class ToDoApp:
     def __init__(self,username=None, password=None):
         print("Initializing ToDoApp")
         self.conn = None
-        self.user_id = username
+        self.userid = username
         self.connect(username, password)
 
     def connect(self, username=None, password=None):
