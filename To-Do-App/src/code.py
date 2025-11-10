@@ -3,6 +3,7 @@
 import pymysql
 from getpass import getpass
 import argparse
+from datetime import datetime, timedelta
 
 # assuming this is constant
 DB_HOST = "riku.shoshin.uwaterloo.ca"
@@ -85,8 +86,42 @@ class ToDoApp:
         pass
 
     def tomorrow(self):
-        # TODO; implementation
-        pass
+        """
+        Retrieve all tasks for the logged-in user that are due tomorrow.
+        Returns an ordered list (due ASC, started ASC). Returns [] if none found or on error.
+        """
+        if not self.conn:
+            print("tomorrow() called without an active DB connection")
+            return []
+        if not self.userid:
+            print("tomorrow() called but userid is not set")
+            return []
+
+        # Calculate the datetime window for "tomorrow"
+        tomorrow_date = datetime.now().date() + timedelta(days=1)
+        tomorrow_start = datetime.combine(tomorrow_date, datetime.min.time())
+        tomorrow_end = tomorrow_start + timedelta(days=1)
+
+        query = """
+            SELECT id, userid, item, type, started, due, done
+            FROM ToDoData
+            WHERE userid = %s
+              AND due >= %s AND due < %s
+              AND (done IS NULL OR done > %s)
+            ORDER BY due ASC, started ASC
+        """
+
+        cursor = self.conn.cursor(pymysql.cursors.DictCursor)
+        try:
+            cursor.execute(query, (self.userid, tomorrow_start, tomorrow_end, tomorrow_start))
+            rows = cursor.fetchall()
+            print("tomorrow() retrieved %d task(s) due tomorrow for userid '%s'", len(rows), self.userid)
+            return rows
+        except pymysql.Error as e:
+            print("tomorrow() query failed: %s", e)
+            return []
+        finally:
+            cursor.close()
 
 
 # cli entry point
