@@ -59,14 +59,64 @@ class ToDoApp:
             print("disconnect() called but no active connection was found")
 
     def add(self, item, type_=None, started=None, due=None, done=None):
-        """Add a new task to the ToDoData table."""
+        #Add a new task to the ToDoData table.
         # TODO; implementation
         pass
 
     def update(self, item, type_=None, started=None, due=None, done=None):
         """Update existing task fields for a given item."""
-        # TODO; implementation
-        pass
+        print("update() called with userid=%s, item=%s, type=%s, started=%s, due=%s, done=%s" % (self.userid, item, type_, started, due, done))
+        
+        if not self.conn:
+            print("Update operation failed: no active database connection")
+            return
+        if not self.userid:
+            print("Update operation failed: userid is not set")
+            return
+        
+        try:
+            # Check if item exists for this user
+            with self.conn.cursor() as cursor:
+                cursor.execute(
+                    "SELECT id FROM ToDoData WHERE item = %s AND userid = %s",
+                    (item, self.userid)
+                )
+                if not cursor.fetchone():
+                    raise KeyError(f"Item '{item}' not found for user {self.userid}")
+            
+            # Build dynamic UPDATE query based on provided fields
+            updates = []
+            params = []
+            if type_ is not None:
+                updates.append("type = %s")
+                params.append(type_)
+            if started is not None:
+                updates.append("started = %s")
+                params.append(started)
+            if due is not None:
+                updates.append("due = %s")
+                params.append(due)
+            if done is not None:
+                updates.append("done = %s")
+                params.append(done)
+            
+            if not updates:
+                print("Update operation skipped: no fields to update")
+                return  
+            
+            sql = f"UPDATE ToDoData SET {', '.join(updates)} WHERE item = %s AND userid = %s"
+            params.extend([item, self.userid])
+            
+            with self.conn.cursor() as cursor:
+                cursor.execute(sql, params)
+            
+            self.conn.commit()
+            print("Task '%s' updated successfully" % item)
+            
+        except pymysql.Error as e:
+            self.conn.rollback()
+            print("Error updating task '%s': %s" % (item, e))
+            raise RuntimeError(f"Failed to update task: {e}")
 
     def delete(self):
         # TODO; implementation
