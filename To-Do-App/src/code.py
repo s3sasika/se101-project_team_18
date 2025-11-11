@@ -78,8 +78,36 @@ class ToDoApp:
         Retrieve the next pending task, ordered by due date ascending, then started date ascending.
         If no tasks are pending, return None.
         """
-        # TODO; implementation
-        pass
+        if not self.conn:
+            print("next() called without an active DB connection")
+            return None
+        if not self.userid:
+            print("next() called but userid is not set")
+            return None
+
+        query = """
+            SELECT id, userid, item, type, started, due, done
+            FROM ToDoData
+            WHERE userid = %s
+              AND done IS NULL
+            ORDER BY due ASC, started ASC
+            LIMIT 1
+        """
+
+        cursor = self.conn.cursor(pymysql.cursors.DictCursor)
+        try:
+            cursor.execute(query, (self.userid,))
+            row = cursor.fetchone()
+            if row:
+                print("next() retrieved task '%s' for userid '%s'", row['item'], self.userid)
+            else:
+                print("next() found no pending tasks for userid '%s'", self.userid)
+            return row
+        except pymysql.Error as e:
+            print("next() query failed: %s", e)
+            return None
+        finally:
+            cursor.close()
 
     def today(self):
         # TODO; implementation
