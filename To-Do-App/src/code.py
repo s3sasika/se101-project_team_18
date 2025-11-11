@@ -67,10 +67,45 @@ class ToDoApp:
         """Update existing task fields for a given item."""
         # TODO; implementation
         pass
+    
+    def delete(self, item):
+        """
+        Delete a task for the current user by its item name.
+        Returns True if deleted, False otherwise.
+        """
+        if not self.conn:
+            print("delete() called without an active DB connection")
+            return False
+        if not self.userid:
+            print("delete() called but userid is not set")
+            return False
 
-    def delete(self):
-        # TODO; implementation
-        pass
+        cursor = self.conn.cursor()
+        try:
+        # Check if the task exists for this user
+            select_query = "SELECT id FROM ToDoData WHERE userid = %s AND item = %s"
+            cursor.execute(select_query, (self.userid, item))
+            row = cursor.fetchone()
+
+            if not row:
+                print(f"delete() found no task named '{item}' for userid '{self.userid}'")
+                return False
+
+        # Perform deletion
+            delete_query = "DELETE FROM ToDoData WHERE userid = %s AND item = %s"
+            cursor.execute(delete_query, (self.userid, item))
+            self.conn.commit()
+
+            print(f"delete() successfully deleted task '{item}' for userid '{self.userid}'")
+            return True
+
+        except pymysql.Error as e:
+            print(f"delete() query failed: {e}")
+            return False
+        finally:
+            cursor.close()
+
+    
 
     def next(self):
         """
