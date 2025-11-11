@@ -59,64 +59,53 @@ class ToDoApp:
             print("disconnect() called but no active connection was found")
 
     def add(self, item, type_=None, started=None, due=None, done=None):
-        #Add a new task to the ToDoData table.
+        """Add a new task to the ToDoData table."""
         # TODO; implementation
         pass
 
-    def update(self, item, type_=None, started=None, due=None, done=None):
-        """Update existing task fields for a given item."""
-        print("update() called with userid=%s, item=%s, type=%s, started=%s, due=%s, done=%s" % (self.userid, item, type_, started, due, done))
-        
+    def update(self, id=None, item=None, type_=None, started=None, due=None, done=None):
+        """Update task fields by id (preferred) or item."""
+        print(f"update() called with userid={self.userid}, id={id}, item={item}, type={type_}, started={started}, due={due}, done={done}")
+
         if not self.conn:
-            print("Update operation failed: no active database connection")
+            print("Update failed: no active database connection")
             return
         if not self.userid:
-            print("Update operation failed: userid is not set")
+            print("Update failed: userid not set")
             return
-        
+        if not (id or item):
+            print("Update failed: must specify id or item")
+            return
+
+        # Only include updatable fields (not item/id)
+        fields = {"type": type_, "started": started, "due": due, "done": done}
+        updates = []
+        values = []
+        for k, v in fields.items():
+            if v is not None:
+                updates.append(f"{k}=%s")
+                values.append(v)
+
+        if not updates:
+            print("Nothing to update")
+            return
+
+        # Determine which column to use for WHERE
+        cond_field = "id" if id else "item"
+        cond_val = id if id else item
+        query = f"UPDATE ToDoData SET {', '.join(updates)} WHERE {cond_field}=%s AND userid=%s"
+        values.append(cond_val)
+        values.append(self.userid)
         try:
-            # Check if item exists for this user
             with self.conn.cursor() as cursor:
-                cursor.execute(
-                    "SELECT id FROM ToDoData WHERE item = %s AND userid = %s",
-                    (item, self.userid)
-                )
-                if not cursor.fetchone():
-                    raise KeyError(f"Item '{item}' not found for user {self.userid}")
-            
-            # Build dynamic UPDATE query based on provided fields
-            updates = []
-            params = []
-            if type_ is not None:
-                updates.append("type = %s")
-                params.append(type_)
-            if started is not None:
-                updates.append("started = %s")
-                params.append(started)
-            if due is not None:
-                updates.append("due = %s")
-                params.append(due)
-            if done is not None:
-                updates.append("done = %s")
-                params.append(done)
-            
-            if not updates:
-                print("Update operation skipped: no fields to update")
-                return  
-            
-            sql = f"UPDATE ToDoData SET {', '.join(updates)} WHERE item = %s AND userid = %s"
-            params.extend([item, self.userid])
-            
-            with self.conn.cursor() as cursor:
-                cursor.execute(sql, params)
-            
+                rows = cursor.execute(query, values)
             self.conn.commit()
-            print("Task '%s' updated successfully" % item)
-            
+            if rows > 0:
+                print(f"Task {cond_field}='{cond_val}' updated successfully")
+            else:
+                print(f"No matching record found to update for item {cond_field}='{cond_val}'")
         except pymysql.Error as e:
-            self.conn.rollback()
-            print("Error updating task '%s': %s" % (item, e))
-            raise RuntimeError(f"Failed to update task: {e}")
+            print(f"Error updating task {cond_field}='{cond_val}': {e}")
 
     def delete(self):
         # TODO; implementation
