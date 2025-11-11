@@ -75,7 +75,6 @@ def test_add_with_datetime_fields(clean_todo_for_add):
     tasks = fetch_all_tasks(app)
     assert len(tasks) == 1
     _, _, _, started, due, done = tasks[0]
-    # Allow a few seconds of difference for MySQL timestamp rounding
     assert abs((started - now).total_seconds()) < 2
     assert abs((due - later).total_seconds()) < 2
     assert done is None
@@ -86,12 +85,10 @@ def test_add_missing_connection(monkeypatch):
     app.conn = None
     app.userid = TEST_USERID
 
-    # Patch print() to capture output
     printed = []
     monkeypatch.setattr("builtins.print", lambda *args, **kwargs: printed.append(args))
     app.add("No connection task")
 
-    # Should not crash and should print an error message
     assert any("Add operation failed: no active database connection" in arg for tup in printed for arg in tup)
 
 def test_add_missing_userid(clean_todo_for_add, monkeypatch):
@@ -114,14 +111,13 @@ def test_add_sql_injection_protection(clean_todo_for_add):
 
     tasks = fetch_all_tasks(app)
     assert len(tasks) == 1
-    assert tasks[0][1] == malicious  # string is stored literally, table still exists
+    assert tasks[0][1] == malicious
 
 def test_add_commit_persists(clean_todo_for_add):
     """Inserted task persists after new connection."""
     app = clean_todo_for_add
     app.add("Persistent task")
 
-    # Reconnect
     app.disconnect()
     app.connect(username=app.userid, password=None)  # prompt will show, adjust if needed
     with app.conn.cursor() as cursor:
