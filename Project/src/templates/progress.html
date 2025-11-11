@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="metrics">
+    <div>
+        <h2>Panic Meter</h2>
+        <p class="panic {{ dashboard.panic_meter.color }}">
+            {{ (dashboard.panic_meter.value * 100)|round(0) }}%
+            <span>{{ dashboard.panic_meter.color|title }}</span>
+        </p>
+    </div>
+    <div>
+        <h2>Overall Progress</h2>
+        <div class="progress">
+            <div class="progress-bar" style="width: {{ dashboard.progress_percent }}%;"></div>
+        </div>
+        <p>{{ dashboard.completed_tasks }} / {{ dashboard.total_tasks }} done</p>
+    </div>
+    <div>
+        <h2>Open Tasks</h2>
+        <p class="stat">{{ dashboard.open_tasks }}</p>
+    </div>
+</section>
+
+<section>
+    <h2>Course Breakdown</h2>
+    {% if course_breakdown %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Course</th>
+                        <th>Complete</th>
+                        <th>Open</th>
+                        <th>Percent</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in course_breakdown %}
+                        <tr>
+                            <td>{{ row.course }}</td>
+                            <td>{{ row.completed }} / {{ row.total }}</td>
+                            <td>{{ row.open }}</td>
+                            <td>{{ row.percent }}%</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p>No courses tracked yet. Add tasks to see per-course momentum.</p>
+    {% endif %}
+</section>
+
+<section>
+    <div class="charts-grid">
+        <article class="chart-card">
+            <header>
+                <h3>Difficulty Mix</h3>
+                <p>Heuristic look at how intense the upcoming workload feels.</p>
+            </header>
+            <div class="chart" data-chart="pie" data-source='{{ difficulty_mix|tojson }}'>
+                <canvas width="220" height="220"></canvas>
+            </div>
+            {% if difficulty_mix %}
+                <ul class="chart-legend">
+                    {% for item in difficulty_mix %}
+                        <li>
+                            <span>{{ item.label }}</span>
+                            <span>
+                                <strong data-chart-value>{{ item.value }}</strong>
+                                <small data-chart-percent>{{ item.percent }}%</small>
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="empty-state">Add tasks to unlock this view.</p>
+            {% endif %}
+        </article>
+        <article class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <h3>Compare Metrics</h3>
+                    <p>Flip between subject, difficulty, task type, or status.</p>
+                </div>
+                <label class="chart-controls">
+                    View by
+                    <select data-chart-toggle="compare-chart" data-datasets='{{ compare_data|tojson }}'>
+                        <option value="subject">Subject</option>
+                        <option value="difficulty">Difficulty</option>
+                        <option value="type">Task Type</option>
+                        <option value="status">Status</option>
+                    </select>
+                </label>
+            </div>
+            <div class="chart" data-chart="bars" id="compare-chart" data-source='{{ compare_data.subject|tojson }}'>
+                <canvas width="420" height="240"></canvas>
+            </div>
+        </article>
+    </div>
+</section>
+
+<section>
+    <h2>Momentum Notes</h2>
+    <p>Use this space to capture what helped (or blocked) progress this week and plan next steps before things pile up.</p>
+    <div class="notes"></div>
+</section>
+{% endblock %}

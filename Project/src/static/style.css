@@ -5,6 +5,14 @@
     --green: #29b765;
     --yellow: #f5c343;
     --red: #ff5f52;
+    --chart-color-0: #5eead4;
+    --chart-color-1: #0ea5e9;
+    --chart-color-2: #f472b6;
+    --chart-color-3: #facc15;
+    --chart-color-4: #34d399;
+    --chart-color-5: #c084fc;
+    --chart-color-6: #f97316;
+    --chart-color-7: #a3e635;
 }
 
 body {
@@ -22,6 +30,41 @@ body {
 .hero {
     background: #1e1b4b;
     box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.hero-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+@media (min-width: 640px) {
+    .hero-inner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+}
+
+.site-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.site-nav a {
+    text-decoration: none;
+    color: #e2e8f0;
+    padding: 0.4rem 0.8rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    font-size: 0.95rem;
+}
+
+.site-nav a.active {
+    background: #0ea5e9;
+    color: #0f172a;
+    font-weight: 600;
 }
 
 .subtitle {
@@ -42,6 +85,12 @@ body {
 .panic {
     font-size: 2rem;
     font-weight: 700;
+}
+
+.stat {
+    font-size: 2rem;
+    font-weight: 600;
+    margin: 0;
 }
 
 .panic.green { color: var(--green); }
@@ -73,6 +122,159 @@ body {
     box-shadow: 0 10px 20px rgba(15, 23, 42, 0.5);
 }
 
+.charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+    margin: 1.5rem 0;
+}
+
+.chart-card {
+    background: #1e293b;
+    border-radius: 0.75rem;
+    padding: 1rem;
+    min-height: 360px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.45);
+}
+
+.chart-card header {
+    margin-bottom: 1rem;
+}
+
+.chart {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+}
+
+.chart canvas {
+    max-width: 100%;
+}
+
+.chart-legend {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.chart-legend li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.35rem 0.5rem 0.35rem 0.9rem;
+    border-radius: 0.5rem;
+    background: rgba(15, 23, 42, 0.4);
+    position: relative;
+}
+
+.chart-legend li::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--swatch-color, var(--chart-color-0));
+    position: absolute;
+    left: 0.4rem;
+}
+
+.chart-legend strong {
+    margin-right: 0.5rem;
+}
+
+.chart-legend small {
+    color: #94a3b8;
+    margin-left: 0.25rem;
+}
+
+.empty-state {
+    color: #94a3b8;
+}
+
+.chart-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.chart-controls {
+    font-size: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.chart-controls select {
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
+    border-radius: 0.5rem;
+    padding: 0.3rem 0.5rem;
+}
+
+.simple-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.simple-list li {
+    padding: 0.75rem 1rem;
+    background: #1e293b;
+    border-radius: 0.6rem;
+}
+
+.report-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.report-card {
+    background: #1e293b;
+    border-radius: 0.75rem;
+    padding: 1rem;
+    box-shadow: 0 12px 25px rgba(15, 23, 42, 0.45);
+}
+
+.tags {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin: 0.5rem 0 1rem;
+}
+
+.tag {
+    background: rgba(148, 163, 184, 0.2);
+    padding: 0.2rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+}
+
+.chip {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    background: rgba(94, 234, 212, 0.2);
+}
+
+.chip.danger {
+    background: rgba(255, 95, 82, 0.3);
+}
+
 table {
     width: 100%;
     border-collapse: collapse;
@@ -97,6 +299,13 @@ tr.due td {
 
 .table-wrapper {
     overflow-x: auto;
+}
+
+.notes {
+    min-height: 120px;
+    border: 1px dashed rgba(255, 255, 255, 0.2);
+    border-radius: 0.75rem;
+    margin-top: 0.5rem;
 }
 
 .footer {
