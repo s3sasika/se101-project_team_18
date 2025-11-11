@@ -28,6 +28,66 @@ BASE_DIR = Path(__file__).resolve().parent
 DATABASE = BASE_DIR / "fml_tasks.db"
 DATE_FMT = "%Y-%m-%d"
 
+
+DEMO_TASKS = [
+    {
+        "course": "CS 201",
+        "title": "Project 2 - Sorting Visualizer",
+        "task_type": "project",
+        "due_in_days": 5,
+        "completed": False,
+    },
+    {
+        "course": "MATH 221",
+        "title": "Midterm Exam Coverage",
+        "task_type": "exam",
+        "due_in_days": 2,
+        "completed": False,
+    },
+    {
+        "course": "ENGL 150",
+        "title": "Research Essay Draft",
+        "task_type": "essay",
+        "due_in_days": 10,
+        "completed": False,
+    },
+    {
+        "course": "PHYS 115",
+        "title": "Lab 4 - Circuit Analysis",
+        "task_type": "lab",
+        "due_in_days": -1,
+        "completed": False,
+    },
+    {
+        "course": "CS 201",
+        "title": "Weekly Quiz 6",
+        "task_type": "quiz",
+        "due_in_days": 0,
+        "completed": True,
+    },
+    {
+        "course": "MATH 221",
+        "title": "Homework Set 5",
+        "task_type": "assignment",
+        "due_in_days": -5,
+        "completed": True,
+    },
+    {
+        "course": "HIST 210",
+        "title": "Reading Reflection - Cold War",
+        "task_type": "reading",
+        "due_in_days": 3,
+        "completed": False,
+    },
+    {
+        "course": "ENGL 150",
+        "title": "Peer Review Workshop",
+        "task_type": "workshop",
+        "due_in_days": 7,
+        "completed": False,
+    },
+]
+
 app = Flask(
     __name__,
     template_folder=str(BASE_DIR / "templates"),
@@ -105,6 +165,34 @@ def init_db(db_path: Optional[str] = None) -> None:
             """
         )
     conn.close()
+
+
+def ensure_demo_data() -> None:
+    """Populate the database with a balanced demo dataset when empty."""
+    if app.config.get("TESTING") or not app.config.get("LOAD_DEMO_DATA", True):
+        return
+
+    conn = get_connection()
+    try:
+        existing = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+    finally:
+        conn.close()
+
+    if existing:
+        return
+
+    today = date.today()
+    for blueprint in DEMO_TASKS:
+        due_date = today + timedelta(days=blueprint["due_in_days"])
+        upsert_task(
+            {
+                "course": blueprint["course"],
+                "title": blueprint["title"],
+                "task_type": blueprint["task_type"],
+                "due_date": due_date.isoformat(),
+                "completed": blueprint["completed"],
+            }
+        )
 
 
 def row_to_task(row: sqlite3.Row) -> Task:
@@ -505,11 +593,13 @@ def create_app(test_config: Optional[dict] = None) -> Flask:
     if test_config:
         app.config.update(test_config)
     init_db(app.config.get("DATABASE"))
+    ensure_demo_data()
     return app
 
 
 # Initialize DB when module is imported so standalone `flask run` works.
 init_db(str(DATABASE))
+ensure_demo_data()
 
 
 if __name__ == "__main__":
