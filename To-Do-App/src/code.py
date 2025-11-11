@@ -60,8 +60,21 @@ class ToDoApp:
 
     def add(self, item, type_=None, started=None, due=None, done=None):
         """Add a new task to the ToDoData table."""
-        # TODO; implementation
-        pass
+        logger.debug("add() called with item=%s, type=%s, started=%s, due=%s, done=%s",
+                     item, type_, started, due, done)
+        if not self.conn:
+            logger.error("Add operation failed: no active database connection")
+            return
+        try:
+            with self.conn.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO ToDoData (item, type, started, due, done) VALUES (%s, %s, %s, %s, %s)",
+                    (item, type_, started, due, done)
+                )
+            self.conn.commit()
+            logger.info("Task '%s' added successfully", item)
+        except pymysql.Error as e:
+            logger.error("Error adding task '%s': %s", item, e)
 
     def update(self, item, type_=None, started=None, due=None, done=None):
         """Update existing task fields for a given item."""
