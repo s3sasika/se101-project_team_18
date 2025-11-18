@@ -77,8 +77,8 @@ class ToDoApp:
             print("Update failed: must specify id or item")
             return
 
-        # Build update fields
-        fields = {"item": item, "type": type_, "started": started, "due": due, "done": done}
+        # Only include updatable fields (not item/id)
+        fields = {"type": type_, "started": started, "due": due, "done": done}
         updates = []
         values = []
         for k, v in fields.items():
@@ -93,11 +93,9 @@ class ToDoApp:
         # Determine which column to use for WHERE
         cond_field = "id" if id else "item"
         cond_val = id if id else item
-
         query = f"UPDATE ToDoData SET {', '.join(updates)} WHERE {cond_field}=%s AND userid=%s"
         values.append(cond_val)
         values.append(self.userid)
-
         try:
             with self.conn.cursor() as cursor:
                 rows = cursor.execute(query, values)
