@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<section>
+    <h2>Monthly Report</h2>
+    <div class="charts-grid">
+        <article class="chart-card">
+            <header>
+                <h3>Monthly Load</h3>
+                <p>Total tasks scheduled each month.</p>
+            </header>
+            <div class="chart" data-chart="bars" data-source='{{ monthly_totals|tojson }}'>
+                <canvas width="420" height="240"></canvas>
+            </div>
+        </article>
+    </div>
+    {% if report %}
+        <div class="report-grid">
+            {% for month in report %}
+                <article class="report-card">
+                    <header>
+                        <h3>{{ month.label }}</h3>
+                        <p>{{ month.completed }} of {{ month.total }} done</p>
+                    </header>
+                    <div class="tags">
+                        <span class="tag">Open: {{ month.open }}</span>
+                        <span class="tag">Overdue: {{ month.overdue }}</span>
+                    </div>
+                    <ul class="simple-list">
+                        {% for task in month.tasks %}
+                            <li>
+                                <strong>{{ task.course }}</strong> &middot; {{ task.title }} — {{ task.due_date }}
+                                {% if task.status == "complete" %}
+                                    <span class="chip">Done</span>
+                                {% elif task.status == "due" %}
+                                    <span class="chip danger">Overdue</span>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p>No tasks available yet, so there's nothing to report. Add assignments and check back.</p>
+    {% endif %}
+</section>
+{% endblock %}

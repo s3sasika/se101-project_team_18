@@ -14,9 +14,11 @@ in a local SQLite database so it can be demoed quickly on any machine.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from collections import defaultdict
 from datetime import date, datetime, timedelta
+from calendar import month_name
 from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import Callable, Dict, Iterable, List, Optional
 
 from flask import Flask, jsonify, render_template, request
 import sqlite3
@@ -63,7 +65,20 @@ class Task:
             "due" if self.days_left < 0 else "open"
         )
         payload["is_due_soon"] = self.is_due_soon
+        payload["difficulty"] = self.difficulty
         return payload
+
+    @property
+    def difficulty(self) -> str:
+        """Derive a lightweight difficulty tag from the task metadata."""
+        text = f"{self.task_type} {self.title}".lower()
+        if any(keyword in text for keyword in ("exam", "final", "midterm", "presentation")):
+            return "High"
+        if any(keyword in text for keyword in ("project", "paper", "essay", "lab")):
+            return "Medium"
+        if any(keyword in text for keyword in ("quiz", "reading", "practice", "prep")):
+            return "Low"
+        return "Medium"
 
 
 def get_connection() -> sqlite3.Connection:
@@ -237,6 +252,82 @@ def dashboard_payload(tasks: List[Task]) -> dict:
     }
 
 
+def course_breakdown(tasks: List[Task]) -> List[Dict[str, object]]:
+    """Aggregate completion stats per course for richer progress views."""
+    if not tasks:
+        return []
+
+    stats: Dict[str, Dict[str, int]] = defaultdict(lambda: {"total": 0, "completed": 0})
+    for task in tasks:
+        stats[task.course]["total"] += 1
+        if task.completed:
+            stats[task.course]["completed"] += 1
+
+    breakdown = []
+    for course, data in sorted(stats.items()):
+        total = data["total"]
+        completed = data["completed"]
+        percent = round((completed / total) * 100, 1) if total else 0.0
+        breakdown.append(
+            {
+                "course": course,
+                "total": total,
+                "completed": completed,
+                "open": total - completed,
+                "percent": percent,
+            }
+        )
+    return breakdown
+
+
+def monthly_report(tasks: List[Task]) -> List[Dict[str, object]]:
+    """Create a chronological summary of work due each month."""
+    if not tasks:
+        return []
+
+    buckets: Dict[date, List[Task]] = defaultdict(list)
+    for task in tasks:
+        month_anchor = task.due_date.replace(day=1)
+        buckets[month_anchor].append(task)
+
+    report = []
+    for month_anchor in sorted(buckets.keys()):
+        month_tasks = buckets[month_anchor]
+        total = len(month_tasks)
+        completed = sum(1 for task in month_tasks if task.completed)
+        overdue = sum(1 for task in month_tasks if not task.completed and task.days_left < 0)
+        report.append(
+            {
+                "label": f"{month_name[month_anchor.month]} {month_anchor.year}",
+                "year": month_anchor.year,
+                "month": month_anchor.month,
+                "total": total,
+                "completed": completed,
+                "open": total - completed,
+                "overdue": overdue,
+                "tasks": [task.to_dict() for task in month_tasks],
+            }
+        )
+    return report
+
+
+def aggregate_by(tasks: List[Task], accessor: Callable[[Task], str]) -> List[Dict[str, object]]:
+    """Generic helper to build chart-friendly label/value pairs."""
+    counts: Dict[str, int] = defaultdict(int)
+    for task in tasks:
+        label = accessor(task)
+        counts[label] += 1
+    total = sum(counts.values()) or 1
+    return [
+        {
+            "label": label,
+            "value": value,
+            "percent": round((value / total) * 100, 1),
+        }
+        for label, value in sorted(counts.items(), key=lambda item: item[0])
+    ]
+
+
 # --------------------------------------------------------------------------- #
 # Routes
 
@@ -334,6 +425,78 @@ def home():
         today=today_data,
         tomorrow=tomorrow_data,
         upcoming=upcoming,
+        active_page="home",
+    )
+
+
+@app.route("/pages/tasks", methods=["GET"])
+def tasks_page():
+    tasks = fetch_tasks()
+    summary = {
+        "total": len(tasks),
+        "open": sum(1 for task in tasks if not task.completed),
+        "completed": sum(1 for task in tasks if task.completed),
+        "due_soon": sum(1 for task in tasks if task.is_due_soon and not task.completed),
+    }
+    upcoming = [task.to_dict() for task in upcoming_tasks(limit=5)]
+    status_mix = aggregate_by(
+        tasks,
+        lambda task: "Complete"
+        if task.completed
+        else ("Overdue" if task.days_left < 0 else "Open"),
+    )
+    type_mix = aggregate_by(tasks, lambda task: task.task_type.title())
+    return render_template(
+        "tasks.html",
+        summary=summary,
+        tasks=[task.to_dict() for task in tasks],
+        upcoming=upcoming,
+        status_mix=status_mix,
+        type_mix=type_mix,
+        active_page="tasks",
+    )
+
+
+@app.route("/progress", methods=["GET"])
+def progress_page():
+    tasks = fetch_tasks()
+    payload = dashboard_payload(tasks)
+    breakdown = course_breakdown(tasks)
+    difficulty_mix = aggregate_by(tasks, lambda task: task.difficulty)
+    compare_data = {
+        "subject": aggregate_by(tasks, lambda task: task.course),
+        "difficulty": difficulty_mix,
+        "type": aggregate_by(tasks, lambda task: task.task_type.title()),
+        "status": aggregate_by(
+            tasks,
+            lambda task: "Complete"
+            if task.completed
+            else ("Overdue" if task.days_left < 0 else "Open"),
+        ),
+    }
+    return render_template(
+        "progress.html",
+        dashboard=payload,
+        course_breakdown=breakdown,
+        difficulty_mix=difficulty_mix,
+        compare_data=compare_data,
+        active_page="progress",
+    )
+
+
+@app.route("/reports/monthly", methods=["GET"])
+def monthly_report_page():
+    tasks = fetch_tasks()
+    report = monthly_report(tasks)
+    monthly_totals = [
+        {"label": month["label"], "value": month["total"], "completed": month["completed"]}
+        for month in report
+    ]
+    return render_template(
+        "monthly_report.html",
+        report=report,
+        monthly_totals=monthly_totals,
+        active_page="reports",
     )
 
 
