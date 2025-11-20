@@ -1,6 +1,6 @@
 from dataclasses import dataclass, asdict
 from datetime import datetime, date
-from config import DATE_FMT
+from src.backend.config import DATE_FMT
 
 @dataclass
 class Task:

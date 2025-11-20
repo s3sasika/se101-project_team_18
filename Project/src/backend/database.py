@@ -23,8 +23,9 @@ class Database:
         self.connect()
         return self.conn.cursor()
 
-db = None   # global db instance
+db = Database("s3sasika", "password")   # global db instance
 
 def init_db(user, password):
     global db
     db = Database(user, password)
+    db.connect()
