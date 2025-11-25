@@ -1,6 +1,6 @@
 import pymysql
 from pymysql.cursors import DictCursor
-from config import DB_HOST, DB_NAME
+from .config import DB_HOST, DB_NAME
 
 class Database:
     def __init__(self, user, password):

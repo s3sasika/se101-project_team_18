@@ -1,13 +1,19 @@
 from flask import Flask
-from database import init_db
-from src.backend.routes.tasks_routes import bp as tasks_bp
-from src.backend.routes.frontend_routes import frontend_bp
+from .database import init_db
+from .routes.frontend_routes import frontend_bp
+from .routes.tasks_routes import bp as tasks_bp
+import os
+
 
 def create_app(username, password):
     init_db(username, password)
 
-    app = Flask(__name__)
-    app.register_blueprint(tasks_bp)
+    # Configure template and static folders relative to src directory
+    src_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    app = Flask(__name__, 
+                template_folder=os.path.join(src_dir, 'templates'),
+                static_folder=os.path.join(src_dir, 'static'))
+    app.register_blueprint(tasks_bp, url_prefix="/tasks")
     app.register_blueprint(frontend_bp)
 
     @app.get("/health")

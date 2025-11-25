@@ -1,8 +1,8 @@
 from datetime import date, timedelta
 from flask import Blueprint, render_template
 
-from src.backend.stores.task_store import TaskStore
-from src.backend.services.task_service import TaskService
+from ..stores.task_store import TaskStore
+from ..services.task_service import TaskService
 
 frontend_bp = Blueprint("frontend_bp", __name__)
 

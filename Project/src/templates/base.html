@@ -14,10 +14,10 @@
                 <p class="subtitle">Local-first dashboard for courses, assignments, and exams.</p>
             </div>
             <nav class="site-nav">
-                <a href="{{ url_for('home') }}" class="{% if active_page == 'home' %}active{% endif %}">Dashboard</a>
-                <a href="{{ url_for('tasks_page') }}" class="{% if active_page == 'tasks' %}active{% endif %}">Tasks</a>
-                <a href="{{ url_for('progress_page') }}" class="{% if active_page == 'progress' %}active{% endif %}">Progress</a>
-                <a href="{{ url_for('monthly_report_page') }}" class="{% if active_page == 'reports' %}active{% endif %}">Monthly Report</a>
+                <a href="{{ url_for('frontend_bp.home') }}" class="{% if active_page == 'home' %}active{% endif %}">Dashboard</a>
+                <a href="{{ url_for('frontend_bp.tasks_page') }}" class="{% if active_page == 'tasks' %}active{% endif %}">Tasks</a>
+                <a href="{{ url_for('frontend_bp.progress_page') }}" class="{% if active_page == 'progress' %}active{% endif %}">Progress</a>
+                <a href="{{ url_for('frontend_bp.monthly_report_page') }}" class="{% if active_page == 'reports' %}active{% endif %}">Monthly Report</a>
             </nav>
         </div>
     </header>

@@ -1,7 +1,7 @@
 from collections import defaultdict
 from datetime import date
 from typing import Callable, Dict, List
-from src.backend.models.task import Task
+from ..models.task import Task
 from calendar import month_name
 
 class TaskService:
