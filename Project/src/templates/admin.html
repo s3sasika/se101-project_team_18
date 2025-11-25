@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-header">
+    <div>
+        <p class="eyebrow danger">Admin preview</p>
+        <h2>Admin Dashboard</h2>
+        <p>Operational view for metrics, exports, and risk triage. Lock down behind auth once the SQL backend is live.</p>
+    </div>
+    <div class="button-row">
+        <a class="button ghost" href="{{ url_for('export_tasks', fmt='csv') }}">Export CSV</a>
+        <a class="button" href="{{ url_for('export_tasks', fmt='json') }}">Export JSON</a>
+    </div>
+</section>
+
+<section class="metrics">
+    <div>
+        <h3>Completion</h3>
+        <div class="progress">
+            <div class="progress-bar" style="width: {{ dashboard.progress_percent }}%;"></div>
+        </div>
+        <p>{{ dashboard.completed_tasks }} of {{ dashboard.total_tasks }} done</p>
+    </div>
+    <div>
+        <h3>Panic Meter</h3>
+        <p class="panic {{ dashboard.panic_meter.color }}">
+            {{ (dashboard.panic_meter.value * 100)|round(0) }}%
+            <span>{{ dashboard.panic_meter.color|title }}</span>
+        </p>
+    </div>
+    <div>
+        <h3>Open</h3>
+        <p class="stat">{{ dashboard.open_tasks }}</p>
+    </div>
+    <div>
+        <h3>Overdue</h3>
+        <p class="stat">{{ overdue|length }}</p>
+    </div>
+</section>
+
+<section class="charts-grid">
+    <article class="chart-card">
+        <header>
+            <h3>Workload by Course</h3>
+            <p>Which subjects are hogging attention.</p>
+        </header>
+        <div class="chart" data-chart="bars" data-source='{{ course_mix|tojson }}'>
+            <canvas width="420" height="240"></canvas>
+        </div>
+    </article>
+    <article class="chart-card">
+        <header>
+            <h3>Task Type Mix</h3>
+            <p>Balance assignments, projects, and exams.</p>
+        </header>
+        <div class="chart" data-chart="pie" data-source='{{ type_mix|tojson }}'>
+            <canvas width="220" height="220"></canvas>
+        </div>
+        {% if type_mix %}
+            <ul class="chart-legend">
+                {% for item in type_mix %}
+                    <li>
+                        <span>{{ item.label }}</span>
+                        <span>
+                            <strong data-chart-value>{{ item.value }}</strong>
+                            <small data-chart-percent>{{ item.percent }}%</small>
+                        </span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="empty-state">Add tasks to see the distribution.</p>
+        {% endif %}
+    </article>
+</section>
+
+<section class="two-col">
+    <article>
+        <h3>Due This Week</h3>
+        {% if due_this_week %}
+            <ul class="simple-list">
+                {% for task in due_this_week %}
+                    <li>
+                        <strong>{{ task.course }}</strong> &middot; {{ task.title }}
+                        <span class="chip">{{ task.due_date }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="empty-state">No items due in the next seven days.</p>
+        {% endif %}
+    </article>
+    <article>
+        <h3>Overdue</h3>
+        {% if overdue %}
+            <ul class="simple-list">
+                {% for task in overdue %}
+                    <li>
+                        <strong>{{ task.course }}</strong> &middot; {{ task.title }}
+                        <span class="chip danger">Overdue</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="empty-state">Nothing overdue. Keep it rolling.</p>
+        {% endif %}
+    </article>
+</section>
+
+<section>
+    <h3>Recent Activity</h3>
+    {% if recent_activity %}
+        <div class="table-wrapper">
+            <table aria-label="Recent tasks">
+                <thead>
+                    <tr>
+                        <th>Course</th>
+                        <th>Title</th>
+                        <th>Due</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for task in recent_activity %}
+                        <tr class="{{ task.status }}">
+                            <td>{{ task.course }}</td>
+                            <td>{{ task.title }}</td>
+                            <td>{{ task.due_date }}</td>
+                            <td>{{ task.status|title }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="empty-state">No task data yet.</p>
+    {% endif %}
+</section>
+{% endblock %}

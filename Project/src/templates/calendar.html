@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Schedule radar</p>
+        <h2>Calendar View</h2>
+        <p>Scan deadlines across the month and spot crowded weeks before they become all-nighters.</p>
+    </div>
+    <div class="calendar-controls" role="group" aria-label="Calendar navigation">
+        <a class="button ghost" href="{{ url_for('calendar_page', year=previous_month.year, month=previous_month.month) }}">← {{ previous_month.strftime("%b") }}</a>
+        <span class="chip">{{ calendar.month_label }}</span>
+        <a class="button ghost" href="{{ url_for('calendar_page', year=next_month.year, month=next_month.month) }}">{{ next_month.strftime("%b") }} →</a>
+    </div>
+</section>
+
+<section class="calendar-grid" aria-label="Monthly calendar">
+    <div class="calendar-row calendar-headings">
+        <span>Mon</span>
+        <span>Tue</span>
+        <span>Wed</span>
+        <span>Thu</span>
+        <span>Fri</span>
+        <span>Sat</span>
+        <span>Sun</span>
+    </div>
+    {% for week in calendar.weeks %}
+        <div class="calendar-row">
+            {% for day in week %}
+                <article class="calendar-cell {% if day.is_current_month %}current{% else %}muted{% endif %} {% if day.is_today %}today{% endif %}" aria-label="{{ day.date }}">
+                    <div class="calendar-date">
+                        <span>{{ day.label }}</span>
+                        {% if day.is_today %}<span class="chip small">Today</span>{% endif %}
+                    </div>
+                    {% if day.tasks %}
+                        <ul class="calendar-tasks">
+                            {% for task in day.tasks %}
+                                <li>
+                                    <strong>{{ task.course }}</strong>
+                                    <span>{{ task.title }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="empty-state">Free</p>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    {% endfor %}
+</section>
+
+<section class="cta-row">
+    <div>
+        <h3>This Month</h3>
+        {% if current_month_tasks %}
+            <p>{{ current_month_tasks|length }} tasks scheduled. Keep eyes on the busiest weeks using the grid.</p>
+        {% else %}
+            <p>No tasks for this month yet. Add due dates to populate the calendar.</p>
+        {% endif %}
+    </div>
+    <div class="button-row">
+        <a class="button" href="{{ url_for('tasks_page') }}">Review Tasks</a>
+        <a class="button ghost" href="{{ url_for('progress_page') }}">View Progress</a>
+    </div>
+</section>
+{% endblock %}

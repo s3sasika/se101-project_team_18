@@ -20,8 +20,9 @@ from calendar import month_name
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, url_for, make_response
 import sqlite3
+import io
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -104,6 +105,7 @@ def init_db(db_path: Optional[str] = None) -> None:
             )
             """
         )
+        seed_demo_data(conn)
     conn.close()
 
 
@@ -154,6 +156,38 @@ def parse_due_date(value: str) -> date:
         raise ValueError(
             f"due_date must use {DATE_FMT} format (received {value!r})"
         ) from exc
+
+
+def seed_demo_data(conn: sqlite3.Connection) -> None:
+    """Populate the DB with a small, date-relative demo dataset if empty."""
+    existing = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+    if existing:
+        return
+
+    today = date.today()
+    demo_tasks = [
+        ("CS101", "Graph Algorithms Problem Set", "Assignment", today + timedelta(days=2), False),
+        ("MATH204", "Calculus Quiz 4", "Quiz", today + timedelta(days=1), False),
+        ("ENG150", "Reading Reflection: Modern Essays", "Reading", today - timedelta(days=1), False),
+        ("BIO110", "Lab Report: Enzyme Kinetics", "Lab", today + timedelta(days=7), False),
+        ("CS101", "Weekly Coding Lab", "Lab", today, True),
+        ("HIST210", "Research Outline on Industrial Revolution", "Project", today + timedelta(days=5), False),
+        ("PSY201", "Group Presentation Slides", "Presentation", today + timedelta(days=9), False),
+        ("MATH204", "Office Hours Prep", "Prep", today + timedelta(days=3), True),
+        ("CS101", "Midterm Exam", "Exam", today + timedelta(days=12), False),
+        ("STAT330", "Data Analysis Project Milestone", "Project", today + timedelta(days=15), False),
+    ]
+
+    conn.executemany(
+        """
+        INSERT INTO tasks (course, title, task_type, due_date, completed)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        [
+            (course, title, task_type, due_date.isoformat(), int(completed))
+            for course, title, task_type, due_date, completed in demo_tasks
+        ],
+    )
 
 
 def upsert_task(payload: dict, task_id: Optional[int] = None) -> Task:
@@ -311,6 +345,65 @@ def monthly_report(tasks: List[Task]) -> List[Dict[str, object]]:
     return report
 
 
+def calendar_grid(tasks: List[Task], anchor: Optional[date] = None) -> Dict[str, object]:
+    """Build a month grid for a calendar view."""
+    anchor = anchor or date.today().replace(day=1)
+    month_start = anchor.replace(day=1)
+    start_weekday = month_start.weekday()  # Monday = 0
+    # start from Monday of the first week shown
+    cursor = month_start - timedelta(days=start_weekday)
+    weeks = []
+    while True:
+        week = []
+        for _ in range(7):
+            day_tasks = [
+                task.to_dict() for task in tasks if task.due_date == cursor
+            ]
+            week.append(
+                {
+                    "date": cursor.isoformat(),
+                    "label": cursor.day,
+                    "is_current_month": cursor.month == month_start.month,
+                    "is_today": cursor == date.today(),
+                    "tasks": day_tasks,
+                }
+            )
+            cursor += timedelta(days=1)
+        weeks.append(week)
+        if cursor.month != month_start.month and cursor.weekday() == 0:
+            break
+    return {
+        "month_label": f"{month_name[month_start.month]} {month_start.year}",
+        "weeks": weeks,
+    }
+
+
+def tasks_to_csv(tasks: List[Task]) -> str:
+    """Create a lightweight CSV export for sharing tasks."""
+    def _escape(value: object) -> str:
+        text = str(value)
+        text = text.replace('"', '""')
+        return f'"{text}"'
+
+    output = io.StringIO()
+    output.write("id,course,title,task_type,due_date,completed\n")
+    for task in tasks:
+        output.write(
+            ",".join(
+                [
+                    str(task.id),
+                    _escape(task.course),
+                    _escape(task.title),
+                    _escape(task.task_type),
+                    task.due_date.isoformat(),
+                    str(int(task.completed)),
+                ]
+            )
+            + "\n"
+        )
+    return output.getvalue()
+
+
 def aggregate_by(tasks: List[Task], accessor: Callable[[Task], str]) -> List[Dict[str, object]]:
     """Generic helper to build chart-friendly label/value pairs."""
     counts: Dict[str, int] = defaultdict(int)
@@ -419,12 +512,18 @@ def home():
     today_data = _date_filter_route(date.today(), "today")
     tomorrow_data = _date_filter_route(date.today() + timedelta(days=1), "tomorrow")
     upcoming = [task.to_dict() for task in upcoming_tasks()]
+    open_tasks = [task for task in payload["tasks"] if task["status"] != "complete"]
+    countdown_target = next(
+        (task for task in open_tasks if task["days_left"] >= 0),
+        open_tasks[0] if open_tasks else None,
+    )
     return render_template(
         "dashboard.html",
         dashboard=payload,
         today=today_data,
         tomorrow=tomorrow_data,
         upcoming=upcoming,
+        countdown_target=countdown_target,
         active_page="home",
     )
 
@@ -455,6 +554,119 @@ def tasks_page():
         type_mix=type_mix,
         active_page="tasks",
     )
+
+
+@app.route("/calendar", methods=["GET"])
+def calendar_page():
+    tasks = fetch_tasks()
+    year = request.args.get("year", type=int)
+    month = request.args.get("month", type=int)
+    anchor = None
+    if year and month and 1 <= month <= 12:
+        try:
+            anchor = date(year, month, 1)
+        except ValueError:
+            anchor = None
+    month_anchor = anchor or date.today().replace(day=1)
+    calendar = calendar_grid(tasks, anchor=month_anchor)
+    previous_month = (month_anchor - timedelta(days=1)).replace(day=1)
+    next_month = (month_anchor + timedelta(days=32)).replace(day=1)
+    tasks_payload = [task.to_dict() for task in tasks]
+    current_month_tasks = [
+        task.to_dict()
+        for task in tasks
+        if task.due_date.year == month_anchor.year and task.due_date.month == month_anchor.month
+    ]
+    return render_template(
+        "calendar.html",
+        calendar=calendar,
+        tasks=tasks_payload,
+        current_month_tasks=current_month_tasks,
+        previous_month=previous_month,
+        next_month=next_month,
+        active_page="calendar",
+    )
+
+
+@app.route("/admin", methods=["GET"])
+def admin_page():
+    tasks = fetch_tasks()
+    payload = dashboard_payload(tasks)
+    type_mix = aggregate_by(tasks, lambda task: task.task_type.title())
+    course_mix = course_breakdown(tasks)
+    overdue = [task for task in payload["tasks"] if task["status"] == "due"]
+    due_this_week = [
+        task
+        for task in payload["tasks"]
+        if task["status"] != "complete" and task["days_left"] >= 0 and task["days_left"] <= 7
+    ]
+    recent_activity = payload["tasks"][:6]
+    return render_template(
+        "admin.html",
+        dashboard=payload,
+        type_mix=type_mix,
+        course_mix=course_mix,
+        overdue=overdue,
+        due_this_week=due_this_week,
+        recent_activity=recent_activity,
+        active_page="admin",
+    )
+
+
+def _render_auth_page(mode: str, message: Optional[str] = None, form_data: Optional[dict] = None):
+    return render_template(
+        "auth.html",
+        mode=mode,
+        message=message,
+        form_data=form_data or {},
+        active_page="auth",
+    )
+
+
+@app.route("/auth/login", methods=["GET", "POST"])
+def login_page():
+    if request.method == "GET":
+        return _render_auth_page("login")
+    email = request.form.get("email", "").strip()
+    message = (
+        "Login submitted. This preview stores credentials after the database is wired up."
+        if email
+        else "Please provide your school email to continue."
+    )
+    return _render_auth_page("login", message=message, form_data={"email": email})
+
+
+@app.route("/auth/signup", methods=["GET", "POST"])
+def signup_page():
+    if request.method == "GET":
+        return _render_auth_page("signup")
+    email = request.form.get("email", "").strip()
+    name = request.form.get("name", "").strip()
+    message = (
+        "Account created (preview). We'll finalize this flow once persistence is enabled."
+        if email and name
+        else "Name and email are required to start your workspace."
+    )
+    return _render_auth_page("signup", message=message, form_data={"email": email, "name": name})
+
+
+@app.route("/auth/logout", methods=["POST", "GET"])
+def logout_page():
+    return _render_auth_page("logout", message="You have been signed out (front-end only).")
+
+
+@app.route("/export/<string:fmt>", methods=["GET"])
+def export_tasks(fmt: str):
+    tasks = fetch_tasks()
+    if fmt.lower() == "json":
+        return jsonify([task.to_dict() for task in tasks])
+    if fmt.lower() == "csv":
+        csv_body = tasks_to_csv(tasks)
+        response = make_response(csv_body)
+        response.headers["Content-Type"] = "text/csv"
+        response.headers["Content-Disposition"] = 'attachment; filename="tasks_export.csv"'
+        return response
+    return {"error": "Unsupported export format"}, 400
 
 
 @app.route("/progress", methods=["GET"])

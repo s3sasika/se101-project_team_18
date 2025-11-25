@@ -19,6 +19,21 @@
     </div>
 </section>
 
+<section class="cta-row">
+    <div>
+        <h2>Data Export</h2>
+        <p>Pull a copy of your tasks for backup or sharing. Formats are ready for spreadsheets or JSON pipelines.</p>
+        <div class="button-row">
+            <button type="button" class="button" data-export="json">Download JSON</button>
+            <button type="button" class="button ghost" data-export="csv">Download CSV</button>
+        </div>
+        <div class="sr-only" data-export-status aria-live="polite"></div>
+    </div>
+    <div class="hint">
+        <p>This is a front-end preview &mdash; exports use the current SQLite data until the full SQL service arrives.</p>
+    </div>
+</section>
+
 <section>
     <h2>Upcoming Focus</h2>
     {% if upcoming %}
@@ -92,7 +107,7 @@
     <h2>Task Backlog</h2>
     {% if tasks %}
         <div class="table-wrapper">
-            <table>
+            <table aria-label="Task backlog">
                 <thead>
                     <tr>
                         <th>Course</th>

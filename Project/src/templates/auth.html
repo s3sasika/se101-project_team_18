@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Account access</p>
+        <h2>
+            {% if mode == "signup" %}Create your workspace{% elif mode == "logout" %}Signed out{% else %}Welcome back{% endif %}
+        </h2>
+        <p>Authentication UI is ready to plug into SQL-backed sessions. For now, submissions simply preview the flow.</p>
+    </div>
+    <div class="button-row">
+        <a class="button ghost" href="{{ url_for('login_page') }}">Login</a>
+        <a class="button" href="{{ url_for('signup_page') }}">Sign up</a>
+    </div>
+</section>
+
+<section class="two-col">
+    <article>
+        <h3>{% if mode == "signup" %}Sign up{% elif mode == "logout" %}Logout{% else %}Login{% endif %}</h3>
+        {% if message %}
+            <div class="alert" role="status">{{ message }}</div>
+        {% endif %}
+        {% if mode == "logout" %}
+            <form class="auth-form" method="post" action="{{ url_for('logout_page') }}">
+                <p>You can close this tab. When the database is wired up, this will clear your session server-side.</p>
+                <button type="submit" class="button">Log out</button>
+            </form>
+        {% else %}
+            <form class="auth-form" method="post" action="{{ url_for(mode + '_page') }}" novalidate>
+                {% if mode == "signup" %}
+                    <label for="name">Name</label>
+                    <input id="name" name="name" type="text" placeholder="Alex Student" value="{{ form_data.name or '' }}" required>
+                {% endif %}
+                <label for="email">School email</label>
+                <input id="email" name="email" type="email" placeholder="you@university.edu" value="{{ form_data.email or '' }}" required>
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" placeholder="••••••••" required>
+                <div class="form-actions">
+                    <label class="checkbox">
+                        <input type="checkbox" name="remember" value="1">
+                        <span>Stay signed in on this device</span>
+                    </label>
+                    <button type="submit" class="button">
+                        {% if mode == "signup" %}Create account{% else %}Login{% endif %}
+                    </button>
+                </div>
+                <p class="form-note">Prototype only: credentials are not persisted yet.</p>
+            </form>
+        {% endif %}
+    </article>
+    <article>
+        <h3>Why authenticate?</h3>
+        <ul class="simple-list">
+            <li>Sync tasks and notes to your private SQL workspace.</li>
+            <li>Unlock admin-only dashboards without sharing your main view.</li>
+            <li>Save exports and calendar preferences to your profile.</li>
+        </ul>
+        <p class="empty-state">Once SQL is connected, this space will show your recent login history and devices.</p>
+    </article>
+</section>
+{% endblock %}

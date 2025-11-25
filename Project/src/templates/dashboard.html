@@ -19,6 +19,18 @@
         <h2>Open Tasks</h2>
         <p>{{ dashboard.open_tasks }}</p>
     </div>
+    <div>
+        <h2>Countdown</h2>
+        {% if countdown_target %}
+            <div class="countdown" role="status" aria-live="polite" data-countdown-target="{{ countdown_target.due_date }}">
+                <p class="countdown-title">{{ countdown_target.title }}</p>
+                <p class="countdown-time" data-countdown-time>--:--:--</p>
+                <small>Due {{ countdown_target.due_date }}</small>
+            </div>
+        {% else %}
+            <p>No upcoming tasks to track.</p>
+        {% endif %}
+    </div>
 </section>
 
 <section>
@@ -67,7 +79,7 @@
     <h2>All Tasks</h2>
     {% if dashboard.tasks %}
         <div class="table-wrapper">
-            <table>
+            <table aria-label="All tasks overview">
                 <thead>
                     <tr>
                         <th>Course</th>
