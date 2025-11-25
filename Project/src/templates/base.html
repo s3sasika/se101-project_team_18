@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title or "Fix My Life" }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="hero">
+        <div class="container hero-inner">
+            <div>
+                <h1>Fix My Life</h1>
+                <p class="subtitle">Local-first dashboard for courses, assignments, and exams.</p>
+            </div>
+            <nav class="site-nav">
+                <a href="{{ url_for('home') }}" class="{% if active_page == 'home' %}active{% endif %}">Dashboard</a>
+                <a href="{{ url_for('tasks_page') }}" class="{% if active_page == 'tasks' %}active{% endif %}">Tasks</a>
+                <a href="{{ url_for('progress_page') }}" class="{% if active_page == 'progress' %}active{% endif %}">Progress</a>
+                <a href="{{ url_for('monthly_report_page') }}" class="{% if active_page == 'reports' %}active{% endif %}">Monthly Report</a>
+            </nav>
+        </div>
+    </header>
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="footer">
+        <div class="container">
+            <small>FML MVP &mdash; built with Flask + SQLite</small>
+        </div>
+    </footer>
+    <script src="{{ url_for('static', filename='charts.js') }}" defer></script>
+</body>
+</html>

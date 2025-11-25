@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="metrics">
+    <div>
+        <h2>Total</h2>
+        <p class="stat">{{ summary.total }}</p>
+    </div>
+    <div>
+        <h2>Open</h2>
+        <p class="stat">{{ summary.open }}</p>
+    </div>
+    <div>
+        <h2>Completed</h2>
+        <p class="stat">{{ summary.completed }}</p>
+    </div>
+    <div>
+        <h2>Due Soon</h2>
+        <p class="stat">{{ summary.due_soon }}</p>
+    </div>
+</section>
+
+<section>
+    <h2>Upcoming Focus</h2>
+    {% if upcoming %}
+        <ul class="simple-list">
+            {% for task in upcoming %}
+                <li>
+                    <strong>{{ task.course }}</strong> &middot; {{ task.title }} — due {{ task.due_date }}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>Nothing urgent on deck. Nice!</p>
+    {% endif %}
+</section>
+
+<section>
+    <h2>Visual Snapshot</h2>
+    <div class="charts-grid">
+        <article class="chart-card">
+            <header>
+                <h3>Status Mix</h3>
+                <p>Quick view of open, overdue, and completed items.</p>
+            </header>
+            <div class="chart" data-chart="pie" data-source='{{ status_mix|tojson }}'>
+                <canvas width="220" height="220"></canvas>
+            </div>
+            {% if status_mix %}
+                <ul class="chart-legend">
+                    {% for item in status_mix %}
+                        <li>
+                            <span>{{ item.label }}</span>
+                            <span>
+                                <strong data-chart-value>{{ item.value }}</strong>
+                                <small data-chart-percent>{{ item.percent }}%</small>
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="empty-state">Add tasks to populate this chart.</p>
+            {% endif %}
+        </article>
+        <article class="chart-card">
+            <header>
+                <h3>Task Type Mix</h3>
+                <p>See whether assignments, projects, or exams dominate.</p>
+            </header>
+            <div class="chart" data-chart="pie" data-source='{{ type_mix|tojson }}'>
+                <canvas width="220" height="220"></canvas>
+            </div>
+            {% if type_mix %}
+                <ul class="chart-legend">
+                    {% for item in type_mix %}
+                        <li>
+                            <span>{{ item.label }}</span>
+                            <span>
+                                <strong data-chart-value>{{ item.value }}</strong>
+                                <small data-chart-percent>{{ item.percent }}%</small>
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="empty-state">Add tasks with a type to see this distribution.</p>
+            {% endif %}
+        </article>
+    </div>
+</section>
+
+<section>
+    <h2>Task Backlog</h2>
+    {% if tasks %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Course</th>
+                        <th>Title</th>
+                        <th>Type</th>
+                        <th>Due</th>
+                        <th>Days Left</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for task in tasks %}
+                        <tr class="{{ task.status }}">
+                            <td>{{ task.course }}</td>
+                            <td>{{ task.title }}</td>
+                            <td>{{ task.task_type }}</td>
+                            <td>{{ task.due_date }}</td>
+                            <td>{{ task.days_left }}</td>
+                            <td>{{ task.status|title }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p>No tasks recorded yet. Use the API to add assignments and they will appear here.</p>
+    {% endif %}
+</section>
+{% endblock %}
