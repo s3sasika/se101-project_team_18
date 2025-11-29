@@ -1,94 +1,124 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 from ..stores.task_store import TaskStore, ValidationError
 from ..services.task_service import TaskService
 from datetime import date, timedelta
 
 bp = Blueprint("tasks", __name__)
 
-USER_ID = 1   # temporary user until auth
+def get_current_user_id():
+    """Get current logged in user's ID from session"""
+    return session.get('user_id')
 
-@bp.get("/tasks")
+@bp.get("")
 def list_tasks():
     """List all tasks for the current user"""
+    user_id = get_current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
     try:
-        tasks = TaskStore.fetch_all(USER_ID)
+        tasks = TaskStore.fetch_all(user_id)
         return jsonify([t.to_dict() for t in tasks]), 200
     except Exception as e:
-        return {"error": "Internal server error", "details": str(e)}, 500
+        return jsonify({"error": "Internal server error", "details": str(e)}), 500
 
-@bp.post("/tasks")
+@bp.post("")
 def create_task():
     """
     Create a new task
     Returns 201 on success, 400 for validation errors, 500 for server errors
     """
+    user_id = get_current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
     try:
         payload = request.get_json()
-        task = TaskStore.create(USER_ID, payload)
-        return task.to_dict(), 201
+        task = TaskStore.create(user_id, payload)
+        return jsonify(task.to_dict()), 201
     except ValidationError as e:
-        return {"error": str(e)}, 400
+        return jsonify({"error": str(e)}), 400
     except Exception as e:
-        return {"error": "Internal server error", "details": str(e)}, 500
+        return jsonify({"error": "Internal server error", "details": str(e)}), 500
 
-@bp.get("/tasks/<int:task_id>")
+@bp.get("/<int:task_id>")
 def get_task(task_id):
     """
     Get a specific task by ID
     Returns 200 on success, 404 if not found, 500 for server errors
     """
+    user_id = get_current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
     try:
-        task = TaskStore.get(task_id, USER_ID)
+        task = TaskStore.get(task_id, user_id)
         if not task:
-            return {"error": "Task not found or unauthorized"}, 404
-        return task.to_dict(), 200
+            return jsonify({"error": "Task not found or unauthorized"}), 404
+        return jsonify(task.to_dict()), 200
     except Exception as e:
-        return {"error": "Internal server error", "details": str(e)}, 500
+        return jsonify({"error": "Internal server error", "details": str(e)}), 500
 
-@bp.put("/tasks/<int:task_id>")
+@bp.put("/<int:task_id>")
 def update_task(task_id):
     """
     Update a task (partial updates supported)
     Returns 200 on success, 404 if not found, 500 for server errors
     """
+    user_id = get_current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
     try:
         payload = request.get_json()
-        task = TaskStore.update(task_id, USER_ID, payload)
+        print(f"[DEBUG] Update task {task_id} with payload: {payload}")
+        task = TaskStore.update(task_id, user_id, payload)
         if not task:
-            return {"error": "Task not found or unauthorized"}, 404
-        return task.to_dict(), 200
+            return jsonify({"error": "Task not found or unauthorized"}), 404
+        return jsonify(task.to_dict()), 200
     except Exception as e:
-        return {"error": "Internal server error", "details": str(e)}, 500
+        import traceback
+        print(f"[ERROR] Update failed: {e}")
+        traceback.print_exc()
+        return jsonify({"error": "Internal server error", "details": str(e)}), 500
 
-@bp.delete("/tasks/<int:task_id>")
+@bp.delete("/<int:task_id>")
 def delete_task(task_id):
     """
     Delete a task
     Returns 204 on success, 404 if not found, 500 for server errors
     """
+    user_id = get_current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
     try:
-        if TaskStore.delete(task_id, USER_ID):
+        if TaskStore.delete(task_id, user_id):
             return "", 204
-        return {"error": "Task not found or unauthorized"}, 404
+        return jsonify({"error": "Task not found or unauthorized"}), 404
     except Exception as e:
-        return {"error": "Internal server error", "details": str(e)}, 500
+        return jsonify({"error": "Internal server error", "details": str(e)}), 500
 
-@bp.get("/tasks/today")
+@bp.get("/today")
 def today():
-    tasks = TaskStore.fetch_all(USER_ID)
+    user_id = get_current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
+    tasks = TaskStore.fetch_all(user_id)
     today_date = date.today()
     result = [t.to_dict() for t in tasks if t.due_date == today_date]
-    return {"label": "today", "date": today_date.isoformat(), "tasks": result}
+    return jsonify({"label": "today", "date": today_date.isoformat(), "tasks": result})
 
-@bp.get("/tasks/tomorrow")
+@bp.get("/tomorrow")
 def tomorrow():
-    tasks = TaskStore.fetch_all(USER_ID)
+    user_id = get_current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
+    tasks = TaskStore.fetch_all(user_id)
     target = date.today() + timedelta(days=1)
     result = [t.to_dict() for t in tasks if t.due_date == target]
-    return {"label": "tomorrow", "date": target.isoformat(), "tasks": result}
+    return jsonify({"label": "tomorrow", "date": target.isoformat(), "tasks": result})
 
-@bp.get("/tasks/next")
+@bp.get("/next")
 def tasks_next():
-    tasks = TaskStore.fetch_all(USER_ID)
+    user_id = get_current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
+    tasks = TaskStore.fetch_all(user_id)
     upcoming = [t.to_dict() for t in TaskService.upcoming(tasks)]
-    return {"label": "next", "tasks": upcoming}
+    return jsonify({"label": "next", "tasks": upcoming})
