@@ -87,7 +87,7 @@ The key goals are to:
 
 | File / Folder | Description |
 |----------------|--------------|
-| `src/code.py` | Main Flask application |
+| `src/app.py` | Main Flask application |
 | `src/models.py` | SQLite models and schema definitions |
 | `src/templates/` | HTML files (`index.html`, `dashboard.html`) |
 | `src/static/` | Tailwind CSS and JavaScript assets |

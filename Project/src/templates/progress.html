@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="welcome-banner">
+    <div class="welcome-text">
+        <h2>Progress Tracker 📊</h2>
+        <p>Monitor your academic momentum and stay on top of your workload.</p>
+    </div>
+</section>
+
+<section class="metrics">
+    <div class="metric-card">
+        <div class="metric-icon panic-icon {{ dashboard.panic_meter.color }}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        </div>
+        <div class="metric-content">
+            <span class="metric-label">Panic Meter</span>
+            <span class="metric-value panic {{ dashboard.panic_meter.color }}">{{ (dashboard.panic_meter.value * 100)|round(0)|int }}%</span>
+            <span class="metric-subtitle">{{ dashboard.panic_meter.color|title }} zone</span>
+        </div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-icon progress-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+        </div>
+        <div class="metric-content">
+            <span class="metric-label">Overall Progress</span>
+            <div class="progress-wrapper">
+                <div class="progress">
+                    <div class="progress-bar" style="width: {{ dashboard.progress_percent }}%;"></div>
+                </div>
+                <span class="progress-text">{{ dashboard.completed_tasks }}/{{ dashboard.total_tasks }}</span>
+            </div>
+        </div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-icon tasks-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        </div>
+        <div class="metric-content">
+            <span class="metric-label">Open Tasks</span>
+            <span class="metric-value">{{ dashboard.open_tasks }}</span>
+            <span class="metric-subtitle">remaining</span>
+        </div>
+    </div>
+</section>
+
+<section class="card" style="margin: 1.5rem 0;">
+    <div class="card-header">
+        <h3>📚 Course Breakdown</h3>
+    </div>
+    {% if course_breakdown %}
+        <div class="course-grid">
+            {% for row in course_breakdown %}
+                <div class="course-progress-card">
+                    <div class="course-header">
+                        <span class="course-name">{{ row.course }}</span>
+                        <span class="course-percent">{{ row.percent|int }}%</span>
+                    </div>
+                    <div class="progress">
+                        <div class="progress-bar" style="width: {{ row.percent }}%;"></div>
+                    </div>
+                    <div class="course-stats">
+                        <span>{{ row.completed }} completed</span>
+                        <span>{{ row.open }} open</span>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="empty-state">No courses tracked yet. Add tasks to see per-course momentum.</p>
+    {% endif %}
+</section>
+
+<section style="margin: 2rem 0;">
+    <div class="charts-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem;">
+        <article class="card">
+            <div class="card-header">
+                <h3>🎯 Difficulty Mix</h3>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0 0 1rem;">How intense is your workload?</p>
+            <div class="chart" data-chart="pie" data-source='{{ difficulty_mix|tojson }}'>
+                <canvas width="220" height="220"></canvas>
+            </div>
+            {% if difficulty_mix %}
+                <ul class="chart-legend" style="margin-top: 1rem;">
+                    {% for item in difficulty_mix %}
+                        <li style="--swatch-color: var(--chart-color-{{ loop.index0 }})">
+                            <span>{{ item.label }}</span>
+                            <span>
+                                <strong data-chart-value>{{ item.value }}</strong>
+                                <small data-chart-percent>{{ item.percent }}%</small>
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="empty-state">Add tasks to unlock this view.</p>
+            {% endif %}
+        </article>
+        <article class="card">
+            <div class="card-header">
+                <h3>📈 Compare Metrics</h3>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Compare by different categories</p>
+                <select class="chart-select" data-chart-toggle="compare-chart" data-datasets='{{ compare_data|tojson }}'>
+                    <option value="subject">Subject</option>
+                    <option value="difficulty">Difficulty</option>
+                    <option value="type">Task Type</option>
+                    <option value="status">Status</option>
+                </select>
+            </div>
+            <div class="chart" data-chart="bars" id="compare-chart" data-source='{{ compare_data.subject|tojson }}'>
+                <canvas width="420" height="240"></canvas>
+            </div>
+        </article>
+    </div>
+</section>
+
+<section class="card" style="margin: 1.5rem 0;">
+    <div class="card-header">
+        <h3>📝 Momentum Notes</h3>
+    </div>
+    <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0 0 1rem;">Capture what helped or blocked progress this week. Your notes are saved locally.</p>
+    <textarea id="momentumNotes" class="notes-textarea" placeholder="What went well this week? What blocked you? What's the plan for next week?"></textarea>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.75rem;">
+        <span id="notesSaveStatus" class="notes-status"></span>
+        <button class="button primary small" onclick="saveNotes()">Save Notes</button>
+    </div>
+</section>
+
+<script>
+// Load saved notes on page load
+document.addEventListener('DOMContentLoaded', function() {
+    const savedNotes = localStorage.getItem('momentum_notes');
+    if (savedNotes) {
+        document.getElementById('momentumNotes').value = savedNotes;
+    }
+});
+
+// Auto-save on typing (debounced)
+let saveTimeout;
+document.getElementById('momentumNotes').addEventListener('input', function() {
+    clearTimeout(saveTimeout);
+    document.getElementById('notesSaveStatus').textContent = 'Unsaved changes...';
+    document.getElementById('notesSaveStatus').style.color = 'var(--yellow)';
+    saveTimeout = setTimeout(saveNotes, 2000);
+});
+
+function saveNotes() {
+    const notes = document.getElementById('momentumNotes').value;
+    localStorage.setItem('momentum_notes', notes);
+    const status = document.getElementById('notesSaveStatus');
+    status.textContent = 'Saved ✓';
+    status.style.color = 'var(--green)';
+    setTimeout(() => { status.textContent = ''; }, 2000);
+}
+</script>
+{% endblock %}
