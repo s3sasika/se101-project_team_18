@@ -238,8 +238,35 @@ class ToDoApp:
         Retrieve all tasks for the logged-in user that are due tomorrow.
         Returns an ordered list (due ASC, started ASC). Returns [] if none found or on error.
         """
-        # TODO; implementation
-        pass
+        if not self.conn:
+            print("tomorrow() called without an active DB connection")
+            return []
+        if not self.userid:
+            print("tomorrow() called but userid is not set")
+            return []
+
+        # Calculate the datetime window for "tomorrow"
+        tomorrow_date = datetime.now().date() + timedelta(days=1)
+        tomorrow_start = datetime.combine(tomorrow_date, datetime.min.time())
+        tomorrow_end = tomorrow_start + timedelta(days=1)
+
+        query = """
+            SELECT id, userid, item, type, started, due, done
+            FROM ToDoData
+            WHERE userid = %s
+            AND due >= %s AND due < %s
+            AND (done IS NULL OR done > %s)
+            ORDER BY due ASC, started ASC
+        """
+
+        try:
+            with self.conn.cursor(pymysql.cursors.DictCursor) as cursor:
+                cursor.execute(query, (self.userid, tomorrow_start, tomorrow_end, tomorrow_start))
+                rows = cursor.fetchall()
+                return rows
+        except Exception as e:
+            print("tomorrow() query failed:", e)
+            return []
 
 
 # cli entry point
