@@ -31,11 +31,20 @@ class Task:
         return payload
 
 def row_to_task(row):
+    # Handle due date - could be datetime object or string
+    due = row["due"]
+    if isinstance(due, str):
+        due_date = datetime.strptime(due, DATE_FMT).date()
+    elif isinstance(due, datetime):
+        due_date = due.date()
+    else:
+        due_date = due  # Already a date object
+    
     return Task(
         task_id=row["id"],
         user_id=row["userid"],
         item=row["item"],
         task_type=row["type"],
-        due_date=datetime.strptime(row["due"], DATE_FMT).date(),
+        due_date=due_date,
         completed=bool(row["done"]),
     )
