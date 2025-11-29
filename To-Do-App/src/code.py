@@ -106,22 +106,19 @@ class ToDoApp:
             SELECT id, userid, item, type, started, due, done
             FROM ToDoData
             WHERE userid = %s
-              AND due >= %s AND due < %s
-              AND (done IS NULL OR done > %s)
+            AND due >= %s AND due < %s
+            AND (done IS NULL OR done > %s)
             ORDER BY due ASC, started ASC
         """
 
-        cursor = self.conn.cursor(pymysql.cursors.DictCursor)
         try:
-            cursor.execute(query, (self.userid, tomorrow_start, tomorrow_end, tomorrow_start))
-            rows = cursor.fetchall()
-            print("tomorrow() retrieved %d task(s) due tomorrow for userid '%s'", len(rows), self.userid)
-            return rows
-        except pymysql.Error as e:
-            print("tomorrow() query failed: %s", e)
+            with self.conn.cursor(pymysql.cursors.DictCursor) as cursor:
+                cursor.execute(query, (self.userid, tomorrow_start, tomorrow_end, tomorrow_start))
+                rows = cursor.fetchall()
+                return rows
+        except Exception as e:
+            print("tomorrow() query failed:", e)
             return []
-        finally:
-            cursor.close()
 
 
 # cli entry point

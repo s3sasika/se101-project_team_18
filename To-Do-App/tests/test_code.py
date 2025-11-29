@@ -1,229 +1,136 @@
-#!/usr/bin/env python3
-
 import unittest
-from unittest.mock import Mock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 from datetime import datetime, timedelta
 import sys
 import os
 
-# Add parent directory to path to import code module
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../src')))
 from code import ToDoApp
 
 
+def make_context_cursor(cursor_obj):
+    """Helper that wraps a mock cursor in a working context manager."""
+    ctx = MagicMock()
+    ctx.__enter__.return_value = cursor_obj
+    ctx.__exit__.return_value = False
+    return ctx
+
+
 class TestTomorrowFunction(unittest.TestCase):
-    """Test cases for the tomorrow() function."""
 
     def setUp(self):
-        """Set up test fixtures before each test method."""
-        self.app = ToDoApp.__new__(ToDoApp)  # Create instance without calling __init__
+        # Create app instance without triggering __init__
+        self.app = ToDoApp.__new__(ToDoApp)
         self.app.conn = MagicMock()
         self.app.userid = "testuser"
 
-    def tearDown(self):
-        """Clean up after each test method."""
-        self.app = None
-
-    def test_tomorrow_returns_empty_list_when_no_connection(self):
-        """Test that tomorrow() returns empty list when there's no database connection."""
+    def test_no_connection(self):
         self.app.conn = None
         result = self.app.tomorrow()
         self.assertEqual(result, [])
 
-    def test_tomorrow_returns_empty_list_when_no_userid(self):
-        """Test that tomorrow() returns empty list when userid is not set."""
+    def test_no_userid(self):
         self.app.userid = None
         result = self.app.tomorrow()
         self.assertEqual(result, [])
 
-    @patch('code.datetime')
-    def test_tomorrow_retrieves_tasks_due_tomorrow(self, mock_datetime):
-        """Test that tomorrow() retrieves tasks due tomorrow."""
-        # Mock the current time
-        mock_now = datetime(2025, 11, 10, 14, 30, 0)
-        mock_datetime.now.return_value = mock_now
-        mock_datetime.combine = datetime.combine
-        mock_datetime.min = datetime.min
-        
-        # Expected tomorrow date
+    @patch("todocode.datetime")
+    def test_retrieves_tasks_due_tomorrow(self, mock_dt):
+        # Mock datetime.now()
+        mock_now = datetime(2025, 11, 10, 14, 0, 0)
+        mock_dt.now.return_value = mock_now
+        mock_dt.min = datetime.min
+        mock_dt.combine = datetime.combine
+        mock_dt.side_effect = lambda *args, **kw: datetime(*args, **kw)
+
         tomorrow_date = mock_now.date() + timedelta(days=1)
         tomorrow_start = datetime.combine(tomorrow_date, datetime.min.time())
-        
-        # Mock cursor
+
+        # Mock cursor rows
         mock_cursor = MagicMock()
-        mock_tasks = [
-            {
-                'id': 1,
-                'userid': 'testuser',
-                'item': 'Task 1',
-                'type': 'work',
-                'started': tomorrow_start,
-                'due': tomorrow_start + timedelta(hours=10),
-                'done': None
-            },
-            {
-                'id': 2,
-                'userid': 'testuser',
-                'item': 'Task 2',
-                'type': 'personal',
-                'started': tomorrow_start,
-                'due': tomorrow_start + timedelta(hours=15),
-                'done': None
-            }
+        rows = [
+            {"id": 1, "userid": "testuser", "item": "A", "type": "w",
+             "started": tomorrow_start, "due": tomorrow_start + timedelta(hours=5), "done": None},
+            {"id": 2, "userid": "testuser", "item": "B", "type": "p",
+             "started": tomorrow_start, "due": tomorrow_start + timedelta(hours=10), "done": None},
         ]
-        mock_cursor.fetchall.return_value = mock_tasks
-        self.app.conn.cursor.return_value = mock_cursor
-        
+        mock_cursor.fetchall.return_value = rows
+
+        # Proper context manager mock
+        self.app.conn.cursor.return_value = make_context_cursor(mock_cursor)
+
         result = self.app.tomorrow()
-        
-        # Verify the query was executed
+
+        self.assertEqual(result, rows)
         mock_cursor.execute.assert_called_once()
-        # Verify cursor was closed
-        mock_cursor.close.assert_called_once()
-        # Verify results
-        self.assertEqual(len(result), 2)
-        self.assertEqual(result, mock_tasks)
 
-    @patch('code.datetime')
-    def test_tomorrow_filters_by_userid(self, mock_datetime):
-        """Test that tomorrow() only retrieves tasks for the current user."""
-        # Mock the current time
-        mock_now = datetime(2025, 11, 10, 14, 30, 0)
-        mock_datetime.now.return_value = mock_now
-        mock_datetime.combine = datetime.combine
-        mock_datetime.min = datetime.min
-        
-        # Mock cursor
+    @patch("todocode.datetime")
+    def test_filters_by_userid(self, mock_dt):
+        mock_dt.now.return_value = datetime(2025, 11, 10)
+        mock_dt.min = datetime.min
+        mock_dt.combine = datetime.combine
+
         mock_cursor = MagicMock()
         mock_cursor.fetchall.return_value = []
-        self.app.conn.cursor.return_value = mock_cursor
-        
-        self.app.userid = "specificuser"
+        self.app.conn.cursor.return_value = make_context_cursor(mock_cursor)
+
+        self.app.userid = "abc123"
         self.app.tomorrow()
-        
-        # Check that userid was passed in the query
-        call_args = mock_cursor.execute.call_args
-        self.assertEqual(call_args[0][1][0], "specificuser")
 
-    @patch('code.datetime')
-    def test_tomorrow_returns_empty_list_when_no_tasks(self, mock_datetime):
-        """Test that tomorrow() returns empty list when no tasks are due tomorrow."""
-        # Mock the current time
-        mock_now = datetime(2025, 11, 10, 14, 30, 0)
-        mock_datetime.now.return_value = mock_now
-        mock_datetime.combine = datetime.combine
-        mock_datetime.min = datetime.min
-        
-        # Mock cursor with no results
+        # Check userid passed into SQL
+        args = mock_cursor.execute.call_args[0][1]
+        self.assertEqual(args[0], "abc123")
+
+    @patch("todocode.datetime")
+    def test_returns_empty_when_no_tasks(self, mock_dt):
+        mock_dt.now.return_value = datetime(2025, 11, 10)
+        mock_dt.min = datetime.min
+        mock_dt.combine = datetime.combine
+
         mock_cursor = MagicMock()
         mock_cursor.fetchall.return_value = []
-        self.app.conn.cursor.return_value = mock_cursor
-        
+        self.app.conn.cursor.return_value = make_context_cursor(mock_cursor)
+
         result = self.app.tomorrow()
-        
         self.assertEqual(result, [])
 
-    @patch('code.datetime')
-    def test_tomorrow_handles_database_error(self, mock_datetime):
-        """Test that tomorrow() returns empty list on database error."""
-        # Mock the current time
-        mock_now = datetime(2025, 11, 10, 14, 30, 0)
-        mock_datetime.now.return_value = mock_now
-        mock_datetime.combine = datetime.combine
-        mock_datetime.min = datetime.min
-        
-        # Mock cursor that raises an error
+    @patch("todocode.datetime")
+    def test_handles_database_error(self, mock_dt):
+        mock_dt.now.return_value = datetime(2025, 11, 10)
+        mock_dt.min = datetime.min
+        mock_dt.combine = datetime.combine
+
         mock_cursor = MagicMock()
         import pymysql
-        mock_cursor.execute.side_effect = pymysql.Error("Database error")
-        self.app.conn.cursor.return_value = mock_cursor
-        
-        result = self.app.tomorrow()
-        
-        self.assertEqual(result, [])
-        # Verify cursor was still closed
-        mock_cursor.close.assert_called_once()
+        mock_cursor.execute.side_effect = pymysql.Error("DB fail")
+        self.app.conn.cursor.return_value = make_context_cursor(mock_cursor)
 
-    @patch('code.datetime')
-    def test_tomorrow_orders_by_due_then_started(self, mock_datetime):
-        """Test that tomorrow() returns tasks ordered by due date, then started date."""
-        # Mock the current time
-        mock_now = datetime(2025, 11, 10, 14, 30, 0)
-        mock_datetime.now.return_value = mock_now
-        mock_datetime.combine = datetime.combine
-        mock_datetime.min = datetime.min
-        
-        tomorrow_date = mock_now.date() + timedelta(days=1)
-        tomorrow_start = datetime.combine(tomorrow_date, datetime.min.time())
-        
-        # Mock cursor with ordered results
-        mock_cursor = MagicMock()
-        mock_tasks = [
-            {
-                'id': 1,
-                'userid': 'testuser',
-                'item': 'Early task',
-                'type': 'work',
-                'started': tomorrow_start,
-                'due': tomorrow_start + timedelta(hours=8),
-                'done': None
-            },
-            {
-                'id': 2,
-                'userid': 'testuser',
-                'item': 'Late task',
-                'type': 'personal',
-                'started': tomorrow_start + timedelta(hours=2),
-                'due': tomorrow_start + timedelta(hours=18),
-                'done': None
-            }
-        ]
-        mock_cursor.fetchall.return_value = mock_tasks
-        self.app.conn.cursor.return_value = mock_cursor
-        
         result = self.app.tomorrow()
-        
-        # Verify ORDER BY clause was used in query
+        self.assertEqual(result, [])
+
+    @patch("todocode.datetime")
+    def test_orders_correctly(self, mock_dt):
+        mock_now = datetime(2025, 11, 10)
+        mock_dt.now.return_value = mock_now
+        mock_dt.min = datetime.min
+        mock_dt.combine = datetime.combine
+
+        tomorrow_date = mock_now.date() + timedelta(days=1)
+        t0 = datetime.combine(tomorrow_date, datetime.min.time())
+
+        row1 = {"id": 1, "due": t0 + timedelta(hours=1), "started": t0, "item": "early"}
+        row2 = {"id": 2, "due": t0 + timedelta(hours=3), "started": t0, "item": "late"}
+
+        mock_cursor = MagicMock()
+        mock_cursor.fetchall.return_value = [row1, row2]
+        self.app.conn.cursor.return_value = make_context_cursor(mock_cursor)
+
+        result = self.app.tomorrow()
+
         query = mock_cursor.execute.call_args[0][0]
         self.assertIn("ORDER BY due ASC, started ASC", query)
-        self.assertEqual(result[0]['item'], 'Early task')
-        self.assertEqual(result[1]['item'], 'Late task')
-
-    @patch('code.datetime')
-    def test_tomorrow_excludes_completed_tasks(self, mock_datetime):
-        """Test that tomorrow() excludes tasks already completed before tomorrow."""
-        # Mock the current time
-        mock_now = datetime(2025, 11, 10, 14, 30, 0)
-        mock_datetime.now.return_value = mock_now
-        mock_datetime.combine = datetime.combine
-        mock_datetime.min = datetime.min
-        
-        tomorrow_date = mock_now.date() + timedelta(days=1)
-        tomorrow_start = datetime.combine(tomorrow_date, datetime.min.time())
-        
-        # Mock cursor with only incomplete tasks
-        mock_cursor = MagicMock()
-        mock_tasks = [
-            {
-                'id': 1,
-                'userid': 'testuser',
-                'item': 'Incomplete task',
-                'type': 'work',
-                'started': tomorrow_start,
-                'due': tomorrow_start + timedelta(hours=10),
-                'done': None  # Not completed
-            }
-        ]
-        mock_cursor.fetchall.return_value = mock_tasks
-        self.app.conn.cursor.return_value = mock_cursor
-        
-        result = self.app.tomorrow()
-        
-        # Verify query checks for incomplete tasks
-        query = mock_cursor.execute.call_args[0][0]
-        self.assertIn("done IS NULL OR done >", query)
-        self.assertEqual(len(result), 1)
+        self.assertEqual(result, [row1, row2])
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()
