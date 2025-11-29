@@ -11,6 +11,7 @@ DROP TABLE IF EXISTS Users;
 CREATE TABLE Users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     last_login DATETIME,
     INDEX idx_username (username)
@@ -37,11 +38,7 @@ CREATE TABLE ToDoData (
     -- Indexes for performance
     INDEX idx_userid (userid),
     INDEX idx_due (due),
-    INDEX idx_type (type),
-    
-    -- Check constraints
-    CONSTRAINT chk_dates 
-        CHECK (due IS NULL OR started IS NULL OR due >= started)
+    INDEX idx_type (type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Comments for documentation
