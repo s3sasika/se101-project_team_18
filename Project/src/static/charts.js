@@ -18,6 +18,17 @@ function parseSource(element) {
   }
 }
 
+function setupCanvas(canvas, width, height) {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  canvas.style.width = width + 'px';
+  canvas.style.height = height + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  return ctx;
+}
+
 function renderChart(element) {
   const type = element.dataset.chart;
   if (type === 'pie') {
@@ -33,8 +44,9 @@ function drawPie(element) {
   if (!canvas) {
     return;
   }
-  const ctx = canvas.getContext('2d');
-  const { width, height } = canvas;
+  const width = parseInt(canvas.getAttribute('width')) || 240;
+  const height = parseInt(canvas.getAttribute('height')) || 240;
+  const ctx = setupCanvas(canvas, width, height);
   ctx.clearRect(0, 0, width, height);
 
   if (!data.length) {
@@ -70,17 +82,15 @@ function drawBars(element) {
   if (!canvas) {
     return;
   }
-  const ctx = canvas.getContext('2d');
-  const width = canvas.width;
-  const paddingX = 110;
-  const paddingY = 24;
-  const rowHeight = 42;
-  const barHeight = 18;
-  const baselineHeight = Math.max(data.length * rowHeight + paddingY * 2, 140);
-  if (canvas.height !== baselineHeight) {
-    canvas.height = baselineHeight;
-  }
-  const height = canvas.height;
+  const width = parseInt(canvas.getAttribute('width')) || 500;
+  const paddingLeft = 120;
+  const paddingRight = 60;
+  const paddingY = 20;
+  const rowHeight = 48;
+  const barHeight = 24;
+  const barRadius = 6;
+  const height = Math.max(data.length * rowHeight + paddingY * 2, 140);
+  const ctx = setupCanvas(canvas, width, height);
   ctx.clearRect(0, 0, width, height);
 
   if (!data.length) {
@@ -89,30 +99,75 @@ function drawBars(element) {
   }
 
   const maxValue = Math.max(...data.map(item => item.value || 0), 1);
-  ctx.font = '13px "Inter", system-ui, sans-serif';
-  ctx.textBaseline = 'middle';
+  const barAreaWidth = width - paddingLeft - paddingRight;
 
   data.forEach((item, idx) => {
     const value = item.value || 0;
     const label = item.label || `Item ${idx + 1}`;
     const percent = value / maxValue;
-    const rowY = paddingY + idx * rowHeight;
-    const barWidth = Math.max((width - paddingX - 30) * percent, 4);
+    const rowY = paddingY + idx * rowHeight + rowHeight / 2;
+    const barWidth = Math.max(barAreaWidth * percent, barRadius * 2);
+    const barX = paddingLeft;
+    const barY = rowY - barHeight / 2;
 
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
-    ctx.fillRect(paddingX, rowY - barHeight / 2, width - paddingX - 20, barHeight);
+    // Background track with rounded corners
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.5)';
+    roundRect(ctx, barX, barY, barAreaWidth, barHeight, barRadius);
+    ctx.fill();
 
-    ctx.fillStyle = CHART_COLORS[idx % CHART_COLORS.length];
-    ctx.fillRect(paddingX, rowY - barHeight / 2, barWidth, barHeight);
+    // Gradient fill for the bar
+    const gradient = ctx.createLinearGradient(barX, 0, barX + barWidth, 0);
+    const baseColor = CHART_COLORS[idx % CHART_COLORS.length];
+    gradient.addColorStop(0, baseColor);
+    gradient.addColorStop(1, adjustBrightness(baseColor, 20));
+    
+    ctx.fillStyle = gradient;
+    roundRect(ctx, barX, barY, barWidth, barHeight, barRadius);
+    ctx.fill();
 
+    // Subtle inner highlight
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    roundRect(ctx, barX, barY, barWidth, barHeight / 2, barRadius);
+    ctx.fill();
+
+    // Month label
+    ctx.font = '600 14px "Inter", system-ui, sans-serif';
     ctx.fillStyle = '#e2e8f0';
-    ctx.textAlign = 'left';
-    ctx.fillText(label, 0, rowY);
-
-    ctx.fillStyle = '#94a3b8';
     ctx.textAlign = 'right';
-    ctx.fillText(`${value}`, width - 20, rowY);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, paddingLeft - 16, rowY);
+
+    // Value label
+    ctx.font = '700 14px "Inter", system-ui, sans-serif';
+    ctx.fillStyle = baseColor;
+    ctx.textAlign = 'left';
+    ctx.fillText(`${value}`, paddingLeft + barAreaWidth + 12, rowY);
   });
+}
+
+// Helper function to draw rounded rectangles
+function roundRect(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+// Helper function to adjust color brightness
+function adjustBrightness(hex, percent) {
+  const num = parseInt(hex.replace('#', ''), 16);
+  const amt = Math.round(2.55 * percent);
+  const R = Math.min(255, (num >> 16) + amt);
+  const G = Math.min(255, ((num >> 8) & 0x00FF) + amt);
+  const B = Math.min(255, (num & 0x0000FF) + amt);
+  return '#' + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
 }
 
 function drawEmptyState(ctx, width, height) {
