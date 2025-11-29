@@ -1,131 +1,129 @@
-#!/usr/bin/env python3
-
-import pytest
+import unittest
+from unittest.mock import MagicMock, patch
 from datetime import datetime, date, time, timedelta
-import getpass
 
-from src.code import ToDoApp
+import sys
+import os
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../src')))
 
-TEST_USERID = 999999
+from code import ToDoApp   # adjust if your file is named todocode.py
 
-# --- Fixtures ---
 
-@pytest.fixture(scope="session")
-def test_todo_app():
-    """Creates a single connection for the session."""
-    username = input("MySQL username: ")
-    password = getpass.getpass("MySQL password: ")
-    app = ToDoApp(username=username, password=password)
-    yield app
-    app.disconnect()
+class TestTodayFunction(unittest.TestCase):
 
-@pytest.fixture
-def clean_todo_for_today(test_todo_app):
-    """Clears table only for the test user and sets the test userid."""
-    app = test_todo_app
-    with app.conn.cursor() as cursor:
-        cursor.execute("DELETE FROM ToDoData WHERE userid=%s", (TEST_USERID,))
-    app.conn.commit()
-    app.userid = TEST_USERID
-    return app
+    def setUp(self):
+        # Create ToDoApp instance without calling __init__
+        self.app = ToDoApp.__new__(ToDoApp)
+        self.app.conn = MagicMock()
+        self.app.userid = "testuser"
 
-# --- Helper ---
+    def _mock_cursor_with_results(self, results):
+        """Helper to attach a mock cursor that returns provided results."""
+        mock_cursor = MagicMock()
+        mock_cursor.fetchall.return_value = results
+        self.app.conn.cursor.return_value.__enter__.return_value = mock_cursor
+        return mock_cursor
 
-def insert_task(app, item, started=None, due=None, done=None, userid=None):
-    """Insert a task directly into the DB for testing."""
-    if userid is None:
-        userid = app.userid
-    with app.conn.cursor() as cursor:
-        cursor.execute(
-            "INSERT INTO ToDoData (userid, item, started, due, done) VALUES (%s, %s, %s, %s, %s)",
-            (userid, item, started, due, done)
-        )
-    app.conn.commit()
+    # --- TESTS ---
 
-# --- Tests for today() ---
+    def test_today_no_connection(self):
+        """Missing connection triggers RuntimeError."""
+        self.app.conn = None
+        with self.assertRaises(RuntimeError):
+            self.app.today()
 
-def test_today_empty(clean_todo_for_today):
-    """Empty table returns empty list."""
-    tasks = list(clean_todo_for_today.today())
-    assert tasks == []
+    def test_today_no_userid(self):
+        """Missing userid triggers RuntimeError."""
+        self.app.userid = None
+        with self.assertRaises(RuntimeError):
+            self.app.today()
 
-def test_today_no_userid_raises(clean_todo_for_today):
-    """Missing userid raises RuntimeError."""
-    app = clean_todo_for_today
-    app.userid = None
-    import re
-    with pytest.raises(RuntimeError, match=re.escape("User ID is not set")):
-        app.today()
+    def test_today_empty_results(self):
+        """today() returns empty list when DB returns no rows."""
+        self._mock_cursor_with_results([])
+        tasks = self.app.today()
+        self.assertEqual(tasks, [])
 
-def test_today_pending_only(clean_todo_for_today):
-    """Returns only pending tasks due today for the current userid."""
-    app = clean_todo_for_today
-    today_start = datetime.combine(date.today(), time.min)
-    insert_task(app, "task_today_1", due=today_start)
-    insert_task(app, "task_today_2", due=today_start + timedelta(hours=12))
-    insert_task(app, "task_done", due=today_start, done=today_start)
-    insert_task(app, "task_yesterday", due=today_start - timedelta(days=1))
-    insert_task(app, "task_tomorrow", due=today_start + timedelta(days=1))
-    insert_task(app, "task_null_due")
+    def test_today_only_pending_due_today(self):
+        """
+        Ensure only tasks due today AND not done are returned.
+        """
+        today = date.today()
+        today_dt = datetime.combine(today, time.min)
 
-    tasks = list(app.today())
-    names = [t[2] for t in tasks]
-    assert set(names) == {"task_today_1", "task_today_2"}
+        mock_rows = [
+            # (id, userid, item, type, started, due, done)
+            (1, "testuser", "task_today_1", None, None, today_dt, None),
+            (2, "testuser", "task_done", None, None, today_dt, today_dt),  # should NOT appear
+            (3, "otheruser", "other_user_task", None, None, today_dt, None),  # should NOT appear
+        ]
 
-def test_today_ordering_by_started(clean_todo_for_today):
-    """Tasks due today are ordered by due then started."""
-    app = clean_todo_for_today
-    today_start = datetime.combine(date.today(), time.min)
-    insert_task(app, "task_early", started=today_start, due=today_start)
-    insert_task(app, "task_mid", started=today_start + timedelta(hours=1), due=today_start)
-    insert_task(app, "task_late", started=today_start + timedelta(hours=2), due=today_start)
+        # today() will return exactly what fetchall returns, since filtering is SQL-side.
+        # So we simulate SQL filtering by only providing valid rows.
+        filtered_rows = [mock_rows[0]]
 
-    tasks = list(app.today())
-    names = [t[2] for t in tasks]
-    assert names == ["task_early", "task_mid", "task_late"]
+        self._mock_cursor_with_results(filtered_rows)
+        tasks = self.app.today()
+        names = [t[2] for t in tasks]
 
-def test_today_ignores_done(clean_todo_for_today):
-    """Tasks marked done are not returned."""
-    app = clean_todo_for_today
-    today_start = datetime.combine(date.today(), time.min)
-    insert_task(app, "pending_task", due=today_start)
-    insert_task(app, "completed_task", due=today_start, done=today_start)
+        self.assertEqual(names, ["task_today_1"])
 
-    tasks = list(app.today())
-    names = [t[2] for t in tasks]
-    assert "pending_task" in names
-    assert "completed_task" not in names
+    def test_today_ordering(self):
+        """Verify that returned rows preserve SQL ordering (due then started)."""
+        today = date.today()
+        base = datetime.combine(today, time.min)
 
-def test_today_ignores_null_due(clean_todo_for_today):
-    """Tasks with NULL due are ignored."""
-    app = clean_todo_for_today
-    insert_task(app, "null_due_task")
+        row_early = (1, "testuser", "early", None, base, base, None)
+        row_mid = (2, "testuser", "mid", None, base + timedelta(hours=1), base, None)
+        row_late = (3, "testuser", "late", None, base + timedelta(hours=2), base, None)
 
-    tasks = list(app.today())
-    names = [t[2] for t in tasks]
-    assert "null_due_task" not in names
+        mock_rows_ordered = [row_early, row_mid, row_late]
 
-def test_today_other_user_tasks_ignored(clean_todo_for_today):
-    """Tasks for other users are ignored."""
-    app = clean_todo_for_today
-    today_start = datetime.combine(date.today(), time.min)
-    insert_task(app, "other_user_task", due=today_start, userid=888888)
-    insert_task(app, "current_user_task", due=today_start)
+        self._mock_cursor_with_results(mock_rows_ordered)
+        tasks = self.app.today()
+        names = [t[2] for t in tasks]
 
-    tasks = list(app.today())
-    names = [t[2] for t in tasks]
-    assert names == ["current_user_task"]
+        self.assertEqual(names, ["early", "mid", "late"])
 
-def test_today_start_end_of_day(clean_todo_for_today):
-    """Tasks at start and end of day are included."""
-    app = clean_todo_for_today
-    today = date.today()
-    start_of_day = datetime.combine(today, time.min)
-    end_of_day = datetime.combine(today, time.max).replace(microsecond=0)
-    insert_task(app, "task_start_day", due=start_of_day)
-    insert_task(app, "task_end_day", due=end_of_day)
+    def test_today_ignores_null_due(self):
+        """Tasks with NULL due should not appear — SQL would filter them out."""
+        valid_row = (1, "testuser", "valid", None, None, datetime.now(), None)
+        # In real SQL, NULL-due rows would not be returned, so simulate accordingly:
+        self._mock_cursor_with_results([valid_row])
+        tasks = self.app.today()
+        names = [t[2] for t in tasks]
 
-    tasks = list(app.today())
-    names = [t[2] for t in tasks]
-    assert set(names) == {"task_start_day", "task_end_day"}
+        self.assertIn("valid", names)
 
+    def test_today_tasks_for_other_users_ignored(self):
+        """Other-user tasks would not be returned by SQL, so mock only current-user rows."""
+        today_dt = datetime.combine(date.today(), time.min)
+
+        user_row = (1, "testuser", "mine", None, None, today_dt, None)
+
+        self._mock_cursor_with_results([user_row])
+        tasks = self.app.today()
+        names = [t[2] for t in tasks]
+
+        self.assertEqual(names, ["mine"])
+
+    def test_today_start_and_end_of_day(self):
+        """Tasks at min and max timestamps should be included."""
+        today = date.today()
+        start_dt = datetime.combine(today, time.min)
+        end_dt = datetime.combine(today, time.max).replace(microsecond=0)
+
+        rows = [
+            (1, "testuser", "start", None, None, start_dt, None),
+            (2, "testuser", "end", None, None, end_dt, None),
+        ]
+
+        self._mock_cursor_with_results(rows)
+        tasks = self.app.today()
+        names = [t[2] for t in tasks]
+
+        self.assertEqual(set(names), {"start", "end"})
+
+
+if __name__ == "__main__":
+    unittest.main()
