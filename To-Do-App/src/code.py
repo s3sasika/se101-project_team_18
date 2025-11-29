@@ -60,14 +60,75 @@ class ToDoApp:
 
     def add(self, item, type_=None, started=None, due=None, done=None):
         """Add a new task to the ToDoData table."""
-        # TODO; implementation
-        pass
+        print("add() called with userid=%s, item=%s, type=%s, started=%s, due=%s, done=%s" % (self.userid, item, type_, started, due, done))
+        if not self.conn:
+            print("Add operation failed: no active database connection")
+            return
+        if not self.userid:
+            print("Add operation failed: userid is not set")
+            return
+            
+        try:
+            with self.conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO ToDoData (userid, item, type, started, due, done)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    """,
+                    (self.userid, item, type_, started, due, done)
+                )
+            self.conn.commit()
+            print("Task '%s' added successfully" % item)
+        except pymysql.Error as e:
+            print("Error adding task '%s': %s" % (item, e))
 
-    def update(self, item, type_=None, started=None, due=None, done=None):
-        """Update existing task fields for a given item."""
-        # TODO; implementation
-        pass
-    
+
+    def update(self, id=None, item=None, type_=None, started=None, due=None, done=None):
+        """Update task fields by id (preferred) or item."""
+        print(f"update() called with userid={self.userid}, id={id}, item={item}, type={type_}, started={started}, due={due}, done={done}")
+
+        if not self.conn:
+            print("Update failed: no active database connection")
+            return
+        if not self.userid:
+            print("Update failed: userid not set")
+            return
+        if not (id or item):
+            print("Update failed: must specify id or item")
+            return
+
+        # Build update fields
+        fields = {"item": item, "type": type_, "started": started, "due": due, "done": done}
+        updates = []
+        values = []
+        for k, v in fields.items():
+            if v is not None:
+                updates.append(f"{k}=%s")
+                values.append(v)
+
+        if not updates:
+            print("Nothing to update")
+            return
+
+        # Determine which column to use for WHERE
+        cond_field = "id" if id else "item"
+        cond_val = id if id else item
+
+        query = f"UPDATE ToDoData SET {', '.join(updates)} WHERE {cond_field}=%s AND userid=%s"
+        values.append(cond_val)
+        values.append(self.userid)
+
+        try:
+            with self.conn.cursor() as cursor:
+                rows = cursor.execute(query, values)
+            self.conn.commit()
+            if rows > 0:
+                print(f"Task {cond_field}='{cond_val}' updated successfully")
+            else:
+                print(f"No matching record found to update for item {cond_field}='{cond_val}'")
+        except pymysql.Error as e:
+            print(f"Error updating task {cond_field}='{cond_val}': {e}")
+
     def delete(self, item):
         """
         Delete a task for the current user by its item name.
@@ -79,7 +140,6 @@ class ToDoApp:
         if not self.userid:
             print("delete() called but userid is not set")
             return False
-
         cursor = self.conn.cursor()
         try:
         # Check if the task exists for this user
@@ -104,7 +164,6 @@ class ToDoApp:
             return False
         finally:
             cursor.close()
-
     
 
     def next(self):
