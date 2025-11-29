@@ -204,8 +204,34 @@ class ToDoApp:
             cursor.close()
 
     def today(self):
-        # TODO; implementation
-        pass
+        """
+        Return all pending tasks for the current user that are due today.
+
+        Returns:
+            list[tuple]: Query results ordered by due date then start date.
+        Raises:
+            RuntimeError: If the database connection or userid is not set.
+        """
+        if not self.conn:
+            raise RuntimeError("Database connection is not established. Call connect() first.")
+
+        if not self.userid:
+            raise RuntimeError("User ID is not set. Initialize ToDoApp with a username.")
+
+        query = (
+            "SELECT id, userid, item, type, started, due, done "
+            "FROM ToDoData "
+            "WHERE userid = %s "
+            "AND DATE(due) = CURDATE() "
+            "AND done IS NULL "
+            "ORDER BY due ASC, started ASC"
+        )
+
+        with self.conn.cursor() as cursor:
+            cursor.execute(query, (self.userid,))
+            tasks_due_today = cursor.fetchall()
+
+        return tasks_due_today
 
     def tomorrow(self):
         """
