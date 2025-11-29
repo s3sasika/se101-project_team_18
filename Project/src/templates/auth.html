@@ -1,61 +1,88 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="page-header">
-    <div>
-        <p class="eyebrow">Account access</p>
-        <h2>
-            {% if mode == "signup" %}Create your workspace{% elif mode == "logout" %}Signed out{% else %}Welcome back{% endif %}
-        </h2>
-        <p>Authentication UI is ready to plug into SQL-backed sessions. For now, submissions simply preview the flow.</p>
-    </div>
-    <div class="button-row">
-        <a class="button ghost" href="{{ url_for('login_page') }}">Login</a>
-        <a class="button" href="{{ url_for('signup_page') }}">Sign up</a>
-    </div>
-</section>
-
-<section class="two-col">
-    <article>
-        <h3>{% if mode == "signup" %}Sign up{% elif mode == "logout" %}Logout{% else %}Login{% endif %}</h3>
-        {% if message %}
-            <div class="alert" role="status">{{ message }}</div>
-        {% endif %}
-        {% if mode == "logout" %}
-            <form class="auth-form" method="post" action="{{ url_for('logout_page') }}">
-                <p>You can close this tab. When the database is wired up, this will clear your session server-side.</p>
-                <button type="submit" class="button">Log out</button>
-            </form>
-        {% else %}
-            <form class="auth-form" method="post" action="{{ url_for(mode + '_page') }}" novalidate>
-                {% if mode == "signup" %}
-                    <label for="name">Name</label>
-                    <input id="name" name="name" type="text" placeholder="Alex Student" value="{{ form_data.name or '' }}" required>
-                {% endif %}
-                <label for="email">School email</label>
-                <input id="email" name="email" type="email" placeholder="you@university.edu" value="{{ form_data.email or '' }}" required>
-                <label for="password">Password</label>
-                <input id="password" name="password" type="password" placeholder="••••••••" required>
-                <div class="form-actions">
-                    <label class="checkbox">
-                        <input type="checkbox" name="remember" value="1">
-                        <span>Stay signed in on this device</span>
-                    </label>
-                    <button type="submit" class="button">
-                        {% if mode == "signup" %}Create account{% else %}Login{% endif %}
-                    </button>
+<section class="auth-container">
+    {% if mode == "logout" %}
+        <!-- Logout Success Page -->
+        <div class="auth-card logout-card">
+            <div class="auth-icon success">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+            </div>
+            <h2>You've been signed out</h2>
+            <p class="auth-subtitle">Thanks for using Fix My Life. See you next time!</p>
+            {% if message %}
+                <div class="alert success" role="status">{{ message }}</div>
+            {% endif %}
+            <div class="auth-actions">
+                <a href="{{ url_for('frontend_bp.login_page') }}" class="button primary large">Sign back in</a>
+            </div>
+        </div>
+    {% elif mode == "signup" %}
+        <!-- Sign Up Page -->
+        <div class="auth-card">
+            <div class="auth-header">
+                <h2>Create your account</h2>
+                <p class="auth-subtitle">Start organizing your academic life today</p>
+            </div>
+            {% if message %}
+                <div class="alert {% if 'already exists' in message %}warning{% elif 'match' in message or 'required' in message or 'least' in message %}error{% else %}info{% endif %}" role="status">{{ message }}</div>
+            {% endif %}
+            <form class="auth-form" method="post" action="{{ url_for('frontend_bp.signup_page') }}">
+                <div class="form-group">
+                    <label for="name">Display Name</label>
+                    <input id="name" name="name" type="text" placeholder="What should we call you?" value="{{ form_data.name or '' }}" required>
                 </div>
-                <p class="form-note">Prototype only: credentials are not persisted yet.</p>
+                <div class="form-group">
+                    <label for="email">Username</label>
+                    <input id="email" name="email" type="text" placeholder="Choose a unique username" value="{{ form_data.email or '' }}" required>
+                    <span class="form-hint">This will be your login credential</span>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input id="password" name="password" type="password" placeholder="Create a password" required>
+                    <span class="form-hint">At least 4 characters</span>
+                </div>
+                <div class="form-group">
+                    <label for="confirm_password">Confirm Password</label>
+                    <input id="confirm_password" name="confirm_password" type="password" placeholder="Confirm your password" required>
+                </div>
+                <button type="submit" class="button primary large full-width">Create Account</button>
             </form>
-        {% endif %}
-    </article>
-    <article>
-        <h3>Why authenticate?</h3>
-        <ul class="simple-list">
-            <li>Sync tasks and notes to your private SQL workspace.</li>
-            <li>Unlock admin-only dashboards without sharing your main view.</li>
-            <li>Save exports and calendar preferences to your profile.</li>
-        </ul>
-        <p class="empty-state">Once SQL is connected, this space will show your recent login history and devices.</p>
-    </article>
+            <div class="auth-footer">
+                <p>Already have an account? <a href="{{ url_for('frontend_bp.login_page') }}">Sign in</a></p>
+            </div>
+        </div>
+    {% else %}
+        <!-- Login Page -->
+        <div class="auth-card">
+            <div class="auth-header">
+                <h2>Welcome back</h2>
+                <p class="auth-subtitle">Sign in to access your tasks and progress</p>
+            </div>
+            {% if message %}
+                <div class="alert {% if 'not found' in message or 'Incorrect' in message %}error{% else %}info{% endif %}" role="status">{{ message }}</div>
+            {% endif %}
+            <form class="auth-form" method="post" action="{{ url_for('frontend_bp.login_page') }}">
+                <div class="form-group">
+                    <label for="email">Username</label>
+                    <input id="email" name="email" type="text" placeholder="Enter your username" value="{{ form_data.email or '' }}" required autofocus>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input id="password" name="password" type="password" placeholder="Enter your password" required>
+                </div>
+                <button type="submit" class="button primary large full-width">Sign In</button>
+            </form>
+            <div class="auth-footer">
+                <p>Don't have an account? <a href="{{ url_for('frontend_bp.signup_page') }}">Create one</a></p>
+            </div>
+            <div class="demo-hint">
+                <p><strong>Demo Account:</strong> Username: <code>demo</code> Password: <code>demo123</code></p>
+            </div>
+        </div>
+    {% endif %}
 </section>
 {% endblock %}

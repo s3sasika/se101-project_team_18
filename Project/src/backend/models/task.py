@@ -28,6 +28,13 @@ class Task:
         return self.task_type
 
     @property
+    def title(self):
+        """Extract title from item, removing course prefix if present."""
+        if ":" in self.item:
+            return self.item.split(":", 1)[1].strip()
+        return self.item
+
+    @property
     def difficulty(self) -> str:
         """Derive a lightweight difficulty tag from the task metadata."""
         text = f"{self.task_type} {self.item}".lower()
@@ -44,6 +51,7 @@ class Task:
         payload["due_date"] = self.due_date.isoformat()
         payload["days_left"] = self.days_left
         payload["course"] = self.course
+        payload["title"] = self.title
         payload["difficulty"] = self.difficulty
         payload["status"] = (
             "complete" if self.completed else
