@@ -1,0 +1,27 @@
+from flask import Flask
+from .database import init_db
+from .routes.frontend_routes import frontend_bp
+from .routes.tasks_routes import bp as tasks_bp
+import os
+
+
+def create_app(username, password):
+    init_db(username, password)
+
+    # Configure template and static folders relative to src directory
+    src_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    app = Flask(__name__, 
+                template_folder=os.path.join(src_dir, 'templates'),
+                static_folder=os.path.join(src_dir, 'static'))
+    app.register_blueprint(tasks_bp, url_prefix="/tasks")
+    app.register_blueprint(frontend_bp)
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    return app
+
+if __name__ == "__main__":
+    app = create_app(username="s3sasika", password="password")
+    app.run(debug=True)
