@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Schedule radar</p>
+        <h2>Calendar View</h2>
+        <p>Scan deadlines across the month and spot crowded weeks before they become all-nighters.</p>
+    </div>
+    <div class="calendar-controls" role="group" aria-label="Calendar navigation">
+        <a class="button ghost" href="{{ url_for('frontend_bp.calendar_page', year=previous_month.year, month=previous_month.month) }}">← {{ previous_month.strftime("%b") }}</a>
+        <span class="chip">{{ calendar.month_label }}</span>
+        <a class="button ghost" href="{{ url_for('frontend_bp.calendar_page', year=next_month.year, month=next_month.month) }}">{{ next_month.strftime("%b") }} →</a>
+    </div>
+</section>
+
+<section class="calendar-grid" aria-label="Monthly calendar">
+    <div class="calendar-row calendar-headings">
+        <span>Mon</span>
+        <span>Tue</span>
+        <span>Wed</span>
+        <span>Thu</span>
+        <span>Fri</span>
+        <span>Sat</span>
+        <span>Sun</span>
+    </div>
+    {% for week in calendar.weeks %}
+        <div class="calendar-row">
+            {% for day in week %}
+                <article class="calendar-cell {% if day.is_current_month %}current{% else %}muted{% endif %} {% if day.is_today %}today{% endif %}" aria-label="{{ day.date }}">
+                    <div class="calendar-date">
+                        <span>{{ day.label }}</span>
+                        {% if day.is_today %}<span class="chip small">Today</span>{% endif %}
+                    </div>
+                    {% if day.tasks %}
+                        <ul class="calendar-tasks" data-collapsed="true">
+                            {% for task in day.tasks %}
+                                <li class="{% if loop.index > 1 %}hidden-task{% endif %}">
+                                    <strong>{{ task.course }}</strong>
+                                    <span>{{ task.title }}</span>
+                                </li>
+                            {% endfor %}
+                            {% if day.tasks|length > 1 %}
+                                <li class="calendar-more" onclick="toggleCalendarTasks(this)">
+                                    <span class="expand-text">+{{ day.tasks|length - 1 }} more</span>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    {% else %}
+                        <p class="empty-state">Free</p>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    {% endfor %}
+</section>
+
+<section class="cta-row calendar-cta">
+    <div>
+        <h3>This Month</h3>
+        {% if current_month_tasks %}
+            <p>{{ current_month_tasks|length }} tasks scheduled. Keep eyes on the busiest weeks using the grid.</p>
+        {% else %}
+            <p>No tasks for this month yet. Add due dates to populate the calendar.</p>
+        {% endif %}
+    </div>
+    <div class="button-row">
+        <a class="button cta-button primary" href="{{ url_for('frontend_bp.tasks_page') }}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+            Review Tasks
+        </a>
+        <a class="button cta-button secondary" href="{{ url_for('frontend_bp.progress_page') }}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"></line><line x1="18" y1="20" x2="18" y2="4"></line><line x1="6" y1="20" x2="6" y2="16"></line></svg>
+            View Progress
+        </a>
+    </div>
+</section>
+
+<script>
+function toggleCalendarTasks(element) {
+    const list = element.closest('.calendar-tasks');
+    const hiddenTasks = list.querySelectorAll('.hidden-task');
+    const isCollapsed = list.dataset.collapsed === 'true';
+    const expandText = element.querySelector('.expand-text');
+    const totalHidden = hiddenTasks.length;
+    
+    if (isCollapsed) {
+        hiddenTasks.forEach(task => task.style.display = 'flex');
+        list.dataset.collapsed = 'false';
+        expandText.textContent = 'Show less';
+    } else {
+        hiddenTasks.forEach(task => task.style.display = 'none');
+        list.dataset.collapsed = 'true';
+        expandText.textContent = `+${totalHidden} more`;
+    }
+}
+</script>
+{% endblock %}

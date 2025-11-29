@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="welcome-banner">
+    <div class="welcome-text">
+        <h2>Monthly Reports 📅</h2>
+        <p>Track your academic workload month by month.</p>
+    </div>
+</section>
+
+<section class="card" style="margin: 1.5rem 0;">
+    <div class="card-header">
+        <h3>📊 Monthly Load Overview</h3>
+    </div>
+    <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0 0 1rem;">Total tasks scheduled each month.</p>
+    <div class="chart" data-chart="bars" data-source='{{ monthly_totals|tojson }}' style="width: 100%; max-width: 600px;">
+        <canvas width="550" height="620"></canvas>
+    </div>
+</section>
+
+{% if report %}
+    <section style="margin: 2rem 0;">
+        <h2 style="margin-bottom: 1rem;">Monthly Breakdown</h2>
+        <div class="report-grid">
+            {% for month in report %}
+                <article class="card report-month-card">
+                    <div class="report-month-header">
+                        <div>
+                            <h3 style="margin: 0;">{{ month.label }}</h3>
+                            <p style="color: var(--text-secondary); margin: 0.25rem 0 0; font-size: 0.9rem;">{{ month.total }} tasks</p>
+                        </div>
+                        <div class="report-completion">
+                            <span class="completion-number">{{ ((month.completed / month.total * 100) if month.total > 0 else 0)|int }}%</span>
+                            <span class="completion-label">complete</span>
+                        </div>
+                    </div>
+                    <div class="progress" style="margin: 1rem 0;">
+                        <div class="progress-bar" style="width: {{ ((month.completed / month.total * 100) if month.total > 0 else 0)|int }}%;"></div>
+                    </div>
+                    <div class="report-stats">
+                        <div class="report-stat">
+                            <span class="report-stat-value" style="color: var(--green);">{{ month.completed }}</span>
+                            <span class="report-stat-label">Done</span>
+                        </div>
+                        <div class="report-stat">
+                            <span class="report-stat-value">{{ month.open }}</span>
+                            <span class="report-stat-label">Open</span>
+                        </div>
+                        <div class="report-stat">
+                            <span class="report-stat-value" style="color: var(--red);">{{ month.overdue }}</span>
+                            <span class="report-stat-label">Overdue</span>
+                        </div>
+                    </div>
+                    {% if month.tasks %}
+                        <div class="report-tasks">
+                            <h4 style="font-size: 0.85rem; color: var(--text-secondary); margin: 1rem 0 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">Tasks</h4>
+                            <ul class="task-list mini" data-collapsed="true">
+                                {% for task in month.tasks %}
+                                    <li class="task-item {{ task.status }} {% if loop.index > 5 %}hidden-task{% endif %}">
+                                        <span class="task-course">{{ task.course }}</span>
+                                        <span class="task-title">{{ task.title }}</span>
+                                        {% if task.status == "complete" %}
+                                            <span class="status-chip done">Done</span>
+                                        {% elif task.status == "due" %}
+                                            <span class="status-chip overdue">Overdue</span>
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                                {% if month.tasks|length > 5 %}
+                                    <li class="task-item more expand-tasks" onclick="toggleTasks(this)">
+                                        <span class="task-title expand-text">+ {{ month.tasks|length - 5 }} more tasks...</span>
+                                    </li>
+                                {% endif %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+{% else %}
+    <section class="card" style="margin: 1.5rem 0;">
+        <div class="empty-state-large">
+            <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            <h3>No reports yet</h3>
+            <p>Add tasks with due dates to generate monthly reports.</p>
+            <a href="{{ url_for('frontend_bp.tasks_page') }}" class="button primary">Add Tasks</a>
+        </div>
+    </section>
+{% endif %}
+
+<script>
+function toggleTasks(element) {
+    const list = element.closest('.task-list');
+    const hiddenTasks = list.querySelectorAll('.hidden-task');
+    const isCollapsed = list.dataset.collapsed === 'true';
+    const expandText = element.querySelector('.expand-text');
+    const totalHidden = hiddenTasks.length;
+    
+    if (isCollapsed) {
+        hiddenTasks.forEach(task => task.style.display = 'flex');
+        list.dataset.collapsed = 'false';
+        expandText.textContent = 'Show less';
+    } else {
+        hiddenTasks.forEach(task => task.style.display = 'none');
+        list.dataset.collapsed = 'true';
+        expandText.textContent = `+ ${totalHidden} more tasks...`;
+    }
+}
+</script>
+{% endblock %}
