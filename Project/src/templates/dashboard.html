@@ -1,113 +1,371 @@
 {% extends "base.html" %}
 {% block content %}
+<section class="welcome-banner">
+    <div class="welcome-text">
+        <h2>Hey{% if current_user %}, {{ current_user }}{% endif %}! 👋</h2>
+        <p>Here's your academic snapshot for today.</p>
+    </div>
+    <button class="button primary" onclick="openTaskModal()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        Add Task
+    </button>
+</section>
+
 <section class="metrics">
-    <div>
-        <h2>Panic Meter</h2>
-        <p class="panic {{ dashboard.panic_meter.color }}">
-            {{ (dashboard.panic_meter.value * 100)|round(0) }}%
-            <span>{{ dashboard.panic_meter.color|title }}</span>
-        </p>
-    </div>
-    <div>
-        <h2>Progress</h2>
-        <div class="progress">
-            <div class="progress-bar" style="width: {{ dashboard.progress_percent }}%;"></div>
+    <div class="metric-card">
+        <div class="metric-icon panic-icon {{ dashboard.panic_meter.color }}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
         </div>
-        <p>{{ dashboard.completed_tasks }} / {{ dashboard.total_tasks }} done</p>
+        <div class="metric-content">
+            <span class="metric-label">Panic Meter</span>
+            <span class="metric-value panic {{ dashboard.panic_meter.color }}">{{ (dashboard.panic_meter.value * 100)|round(0)|int }}%</span>
+            <span class="metric-subtitle">{{ dashboard.panic_meter.message }}</span>
+        </div>
     </div>
-    <div>
-        <h2>Open Tasks</h2>
-        <p>{{ dashboard.open_tasks }}</p>
-    </div>
-    <div>
-        <h2>Countdown</h2>
-        {% if countdown_target %}
-            <div class="countdown" role="status" aria-live="polite" data-countdown-target="{{ countdown_target.due_date }}">
-                <p class="countdown-title">{{ countdown_target.title }}</p>
-                <p class="countdown-time" data-countdown-time>--:--:--</p>
-                <small>Due {{ countdown_target.due_date }}</small>
+    <div class="metric-card">
+        <div class="metric-icon progress-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+        </div>
+        <div class="metric-content">
+            <span class="metric-label">Progress</span>
+            <div class="progress-wrapper">
+                <div class="progress">
+                    <div class="progress-bar" style="width: {{ dashboard.progress_percent }}%;"></div>
+                </div>
+                <span class="progress-text">{{ dashboard.completed_tasks }}/{{ dashboard.total_tasks }}</span>
             </div>
-        {% else %}
-            <p>No upcoming tasks to track.</p>
-        {% endif %}
+        </div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-icon tasks-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        </div>
+        <div class="metric-content">
+            <span class="metric-label">Open Tasks</span>
+            <span class="metric-value">{{ dashboard.open_tasks }}</span>
+        </div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-icon countdown-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        </div>
+        <div class="metric-content">
+            {% if countdown_target %}
+                <span class="metric-label">Next Due</span>
+                <span class="metric-value countdown-value" data-countdown-target="{{ countdown_target.due_date }}">{{ countdown_target.days_left }}d</span>
+                <span class="metric-subtitle">{{ countdown_target.title[:25] }}{% if countdown_target.title|length > 25 %}...{% endif %}</span>
+            {% else %}
+                <span class="metric-label">Countdown</span>
+                <span class="metric-value">—</span>
+            {% endif %}
+        </div>
     </div>
 </section>
 
-<section>
-    <h2>Upcoming Focus</h2>
+<section class="quick-view">
     <div class="cards">
-        <article>
-            <h3>Today</h3>
+        <article class="card">
+            <div class="card-header">
+                <h3>📅 Today</h3>
+                <span class="badge">{{ today.tasks|length }}</span>
+            </div>
             {% if today.tasks %}
-                <ul>
+                <ul class="task-list mini">
                     {% for task in today.tasks %}
-                        <li>{{ task.course }} &middot; {{ task.title }} ({{ task.task_type }})</li>
+                        <li class="task-item {{ task.status }}">
+                            <span class="task-course">{{ task.course }}</span>
+                            <span class="task-title">{{ task.title }}</span>
+                        </li>
                     {% endfor %}
                 </ul>
             {% else %}
-                <p>No tasks due today.</p>
+                <p class="empty-state">Nothing due today! 🎉</p>
             {% endif %}
         </article>
-        <article>
-            <h3>Tomorrow</h3>
+        <article class="card">
+            <div class="card-header">
+                <h3>📆 Tomorrow</h3>
+                <span class="badge">{{ tomorrow.tasks|length }}</span>
+            </div>
             {% if tomorrow.tasks %}
-                <ul>
+                <ul class="task-list mini">
                     {% for task in tomorrow.tasks %}
-                        <li>{{ task.course }} &middot; {{ task.title }} ({{ task.task_type }})</li>
+                        <li class="task-item {{ task.status }}">
+                            <span class="task-course">{{ task.course }}</span>
+                            <span class="task-title">{{ task.title }}</span>
+                        </li>
                     {% endfor %}
                 </ul>
             {% else %}
-                <p>No tasks due tomorrow.</p>
+                <p class="empty-state">Clear schedule tomorrow!</p>
             {% endif %}
         </article>
-        <article>
-            <h3>Next Up</h3>
+        <article class="card">
+            <div class="card-header">
+                <h3>🎯 Up Next</h3>
+                <span class="badge">{{ upcoming|length }}</span>
+            </div>
             {% if upcoming %}
-                <ul>
+                <ul class="task-list mini">
                     {% for task in upcoming %}
-                        <li>{{ task.course }} &middot; {{ task.title }} ({{ task.due_date }})</li>
+                        <li class="task-item">
+                            <span class="task-course">{{ task.course }}</span>
+                            <span class="task-title">{{ task.title }}</span>
+                            <span class="task-due">{{ task.days_left }}d</span>
+                        </li>
                     {% endfor %}
                 </ul>
             {% else %}
-                <p>All caught up!</p>
+                <p class="empty-state">All caught up! 🚀</p>
             {% endif %}
         </article>
     </div>
 </section>
 
-<section>
-    <h2>All Tasks</h2>
+{% if recommendations %}
+<section class="recommendations-section">
+    <div class="section-header">
+        <h2>📚 Smart Study Recommendations</h2>
+    </div>
+    <div class="recommendations-grid">
+        {% for rec in recommendations %}
+        <article class="recommendation-card {{ rec.priority }}">
+            <div class="rec-header">
+                <span class="rec-icon">{{ rec.icon }}</span>
+                <span class="rec-priority-badge">{{ rec.priority }}</span>
+            </div>
+            <h3>{{ rec.title }}</h3>
+            <p class="rec-message">{{ rec.message }}</p>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<section class="tasks-section">
+    <div class="section-header">
+        <h2>All Tasks</h2>
+        <div class="section-actions">
+            <button class="button ghost small" onclick="openTaskModal()">+ Add Task</button>
+        </div>
+    </div>
     {% if dashboard.tasks %}
-        <div class="table-wrapper">
-            <table aria-label="All tasks overview">
-                <thead>
-                    <tr>
-                        <th>Course</th>
-                        <th>Title</th>
-                        <th>Type</th>
-                        <th>Due</th>
-                        <th>Days Left</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for task in dashboard.tasks %}
-                        <tr class="{{ task.status }}">
-                            <td>{{ task.course }}</td>
-                            <td>{{ task.title }}</td>
-                            <td>{{ task.task_type }}</td>
-                            <td>{{ task.due_date }}</td>
-                            <td>{{ task.days_left }}</td>
-                            <td>{{ task.status|title }}</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="tasks-grid">
+            {% for task in dashboard.tasks %}
+                <div class="task-card {{ task.status }}" data-task-id="{{ task.id }}">
+                    <div class="task-card-header">
+                        <span class="task-type-badge {{ task.task_type|lower }}">{{ task.task_type }}</span>
+                        <div class="task-actions">
+                            <button class="icon-btn complete-btn" data-id="{{ task.id }}" data-completed="{{ 'false' if task.status == 'complete' else 'true' }}" title="{{ 'Mark incomplete' if task.status == 'complete' else 'Mark complete' }}">
+                                {% if task.status == 'complete' %}
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                                {% else %}
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle></svg>
+                                {% endif %}
+                            </button>
+                            <button class="icon-btn edit edit-btn" data-id="{{ task.id }}" data-course="{{ task.course }}" data-title="{{ task.title }}" data-type="{{ task.task_type }}" data-due="{{ task.due_date }}" title="Edit">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            </button>
+                            <button class="icon-btn delete delete-btn" data-id="{{ task.id }}" title="Delete">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="task-card-body">
+                        <span class="task-course">{{ task.course }}</span>
+                        <h4 class="task-title">{{ task.title }}</h4>
+                    </div>
+                    <div class="task-card-footer">
+                        <span class="task-due-date">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                            {{ task.due_date }}
+                        </span>
+                        <span class="task-days-left {% if task.days_left < 0 %}overdue{% elif task.days_left <= 3 %}urgent{% endif %}">
+                            {% if task.days_left < 0 %}{{ task.days_left|abs }}d overdue{% elif task.days_left == 0 %}Today{% elif task.days_left == 1 %}Tomorrow{% else %}{{ task.days_left }}d left{% endif %}
+                        </span>
+                    </div>
+                </div>
+            {% endfor %}
         </div>
     {% else %}
-        <p>Add your first course or assignment through the API to see it here.</p>
+        <div class="empty-state-large">
+            <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+            <h3>No tasks yet</h3>
+            <p>Add your first task to get started!</p>
+            <button class="button primary" onclick="openTaskModal()">Add Your First Task</button>
+        </div>
     {% endif %}
 </section>
 
-<p class="timestamp">Last refreshed: {{ dashboard.updated_at }}</p>
+<!-- Task Modal -->
+<div id="taskModal" class="modal" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="modalTitle">Add New Task</h3>
+            <button class="modal-close" onclick="closeTaskModal()">&times;</button>
+        </div>
+        <form id="taskForm" class="task-form" onsubmit="submitTask(event)">
+            <input type="hidden" id="taskId" name="task_id" value="">
+            <div class="form-group">
+                <label for="taskCourse">Course / Subject</label>
+                <input type="text" id="taskCourse" name="course" placeholder="e.g., CS101, MATH204" required>
+            </div>
+            <div class="form-group">
+                <label for="taskTitle">Task Title</label>
+                <input type="text" id="taskTitle" name="title" placeholder="e.g., Problem Set 3" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="taskType">Type</label>
+                    <select id="taskType" name="task_type" required>
+                        <option value="Assignment">Assignment</option>
+                        <option value="Quiz">Quiz</option>
+                        <option value="Exam">Exam</option>
+                        <option value="Project">Project</option>
+                        <option value="Lab">Lab</option>
+                        <option value="Reading">Reading</option>
+                        <option value="Presentation">Presentation</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="taskDue">Due Date</label>
+                    <input type="date" id="taskDue" name="due_date" min="2020-01-01" max="2099-12-31" required>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="button ghost" onclick="closeTaskModal()">Cancel</button>
+                <button type="submit" class="button primary" id="submitBtn">Add Task</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// Task Modal Functions
+function openTaskModal() {
+    document.getElementById('taskModal').classList.add('active');
+    document.getElementById('modalTitle').textContent = 'Add New Task';
+    document.getElementById('submitBtn').textContent = 'Add Task';
+    document.getElementById('taskForm').reset();
+    document.getElementById('taskId').value = '';
+    document.getElementById('taskDue').valueAsDate = new Date();
+}
+
+function closeTaskModal() {
+    document.getElementById('taskModal').classList.remove('active');
+}
+
+function closeModalOnBackdrop(event) {
+    if (event.target.id === 'taskModal') {
+        closeTaskModal();
+    }
+}
+
+function editTask(id, course, title, type, dueDate) {
+    document.getElementById('taskModal').classList.add('active');
+    document.getElementById('modalTitle').textContent = 'Edit Task';
+    document.getElementById('submitBtn').textContent = 'Save Changes';
+    document.getElementById('taskId').value = id;
+    document.getElementById('taskCourse').value = course;
+    document.getElementById('taskTitle').value = title;
+    document.getElementById('taskType').value = type;
+    document.getElementById('taskDue').value = dueDate;
+}
+
+async function submitTask(event) {
+    event.preventDefault();
+    const form = event.target;
+    const taskId = document.getElementById('taskId').value;
+    const data = {
+        course: document.getElementById('taskCourse').value,
+        title: document.getElementById('taskTitle').value,
+        task_type: document.getElementById('taskType').value,
+        due_date: document.getElementById('taskDue').value
+    };
+    
+    try {
+        const url = taskId ? `/tasks/${taskId}` : '/tasks';
+        const method = taskId ? 'PUT' : 'POST';
+        const response = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        
+        if (response.ok) {
+            window.location.reload();
+        } else {
+            const error = await response.json();
+            alert('Error: ' + (error.error || 'Failed to save task'));
+        }
+    } catch (err) {
+        alert('Error saving task: ' + err.message);
+    }
+}
+
+async function deleteTask(id) {
+    if (!confirm('Are you sure you want to delete this task?')) return;
+    
+    try {
+        const response = await fetch(`/tasks/${id}`, { method: 'DELETE' });
+        if (response.ok) {
+            window.location.reload();
+        } else {
+            alert('Failed to delete task');
+        }
+    } catch (err) {
+        alert('Error deleting task: ' + err.message);
+    }
+}
+
+async function toggleComplete(id, completed) {
+    try {
+        const response = await fetch(`/tasks/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ completed: completed === 'true' })
+        });
+        if (response.ok) {
+            window.location.reload();
+        }
+    } catch (err) {
+        console.error('Error:', err);
+    }
+}
+
+// Event delegation for task buttons
+document.addEventListener('click', (e) => {
+    const completeBtn = e.target.closest('.complete-btn');
+    if (completeBtn) {
+        const id = completeBtn.dataset.id;
+        const completed = completeBtn.dataset.completed;
+        toggleComplete(id, completed);
+        return;
+    }
+    
+    const editBtn = e.target.closest('.edit-btn');
+    if (editBtn) {
+        const id = editBtn.dataset.id;
+        const course = editBtn.dataset.course;
+        const title = editBtn.dataset.title;
+        const type = editBtn.dataset.type;
+        const due = editBtn.dataset.due;
+        editTask(id, course, title, type, due);
+        return;
+    }
+    
+    const deleteBtn = e.target.closest('.delete-btn');
+    if (deleteBtn) {
+        const id = deleteBtn.dataset.id;
+        deleteTask(id);
+        return;
+    }
+});
+
+// Close modal with Escape key
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeTaskModal();
+});
+</script>
 {% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="landing-hero">
+    <div class="landing-content">
+        <span class="landing-logo">📚</span>
+        <h1 class="landing-title">Fix My Life</h1>
+        <p class="landing-tagline">The ultimate student productivity app to organize your courses, track assignments, and stay on top of your academic game.</p>
+        <div class="landing-cta">
+            <a href="{{ url_for('frontend_bp.signup_page') }}" class="button primary large">Get Started Free</a>
+            <a href="{{ url_for('frontend_bp.login_page') }}" class="button ghost large">Sign In</a>
+        </div>
+    </div>
+</section>
+
+<section class="landing-features">
+    <h2 class="section-title">Everything you need to succeed</h2>
+    <div class="features-grid">
+        <div class="feature-card">
+            <div class="feature-icon">📋</div>
+            <h3>Task Management</h3>
+            <p>Create, organize, and track all your assignments, projects, and exams in one place.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">📅</div>
+            <h3>Calendar View</h3>
+            <p>See your entire schedule at a glance with our intuitive calendar interface.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">📊</div>
+            <h3>Progress Tracking</h3>
+            <p>Visualize your productivity with charts and insights about your work habits.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">🚨</div>
+            <h3>Panic Meter</h3>
+            <p>Know exactly how stressed you should be with our unique panic meter feature.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">💡</div>
+            <h3>Smart Recommendations</h3>
+            <p>Get personalized study tips and task prioritization suggestions.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">📈</div>
+            <h3>Monthly Reports</h3>
+            <p>Review your monthly performance and identify areas for improvement.</p>
+        </div>
+    </div>
+</section>
+
+<section class="landing-testimonial">
+    <div class="testimonial-content">
+        <blockquote>
+            "Finally, an app that understands the chaos of student life. Fix My Life helped me go from barely surviving to actually thriving."
+        </blockquote>
+        <cite>— Every stressed student ever</cite>
+    </div>
+</section>
+
+<section class="landing-cta-bottom">
+    <h2>Ready to fix your life?</h2>
+    <p>Join thousands of students who are taking control of their academic journey.</p>
+    <a href="{{ url_for('frontend_bp.signup_page') }}" class="button primary large">Create Free Account</a>
+</section>
+{% endblock %}

@@ -13,6 +13,10 @@ def create_app(username, password):
     app = Flask(__name__, 
                 template_folder=os.path.join(src_dir, 'templates'),
                 static_folder=os.path.join(src_dir, 'static'))
+    
+    # Secret key for session management
+    app.secret_key = os.environ.get('SECRET_KEY', 'fml-secret-key-change-in-production')
+    
     app.register_blueprint(tasks_bp, url_prefix="/tasks")
     app.register_blueprint(frontend_bp)
 
