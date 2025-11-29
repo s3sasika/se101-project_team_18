@@ -35,6 +35,12 @@ class TaskService:
         return [t.to_dict() for t in sorted(pending, key=lambda x: x.due_date)[:limit]]
 
     @staticmethod
+    def upcoming(tasks: List[Task], limit: int = 3) -> List[Task]:
+        """Return upcoming Task objects (not dicts) for routes that need them."""
+        pending = [t for t in tasks if not t.completed and t.days_left >= 0]
+        return sorted(pending, key=lambda x: x.due_date)[:limit]
+
+    @staticmethod
     def tasks_for_date(tasks: List[Task], target_date: date, label: str):
         filtered = [t.to_dict() for t in tasks if t.due_date == target_date]
         return {"label": label, "date": target_date.isoformat(), "tasks": filtered}

@@ -22,7 +22,11 @@
                 <a href="{{ url_for('progress_page') }}" class="{% if active_page == 'progress' %}active{% endif %}">Progress</a>
                 <a href="{{ url_for('monthly_report_page') }}" class="{% if active_page == 'reports' %}active{% endif %}">Monthly Report</a>
                 <a href="{{ url_for('admin_page') }}" class="{% if active_page == 'admin' %}active{% endif %}">Admin</a>
-                <a href="{{ url_for('login_page') }}" class="{% if active_page == 'auth' %}active{% endif %}">Account</a>
+                {% if current_user %}
+                    <a href="{{ url_for('logout_page') }}" class="{% if active_page == 'auth' %}active{% endif %}">Logout ({{ current_user }})</a>
+                {% else %}
+                    <a href="{{ url_for('login_page') }}" class="{% if active_page == 'auth' %}active{% endif %}">Login</a>
+                {% endif %}
             </nav>
         </div>
     </header>

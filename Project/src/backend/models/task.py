@@ -19,15 +19,38 @@ class Task:
     def is_due_soon(self):
         return self.days_left <= 3
 
+    @property
+    def course(self):
+        """Extract course from item title or return task_type as fallback."""
+        # Try to extract course code pattern like "CS101:" from item
+        if ":" in self.item:
+            return self.item.split(":")[0].strip()
+        return self.task_type
+
+    @property
+    def difficulty(self) -> str:
+        """Derive a lightweight difficulty tag from the task metadata."""
+        text = f"{self.task_type} {self.item}".lower()
+        if any(keyword in text for keyword in ("exam", "final", "midterm", "presentation")):
+            return "High"
+        if any(keyword in text for keyword in ("project", "paper", "essay", "lab")):
+            return "Medium"
+        if any(keyword in text for keyword in ("quiz", "reading", "practice", "prep")):
+            return "Low"
+        return "Medium"
+
     def to_dict(self):
         payload = asdict(self)
         payload["due_date"] = self.due_date.isoformat()
         payload["days_left"] = self.days_left
+        payload["course"] = self.course
+        payload["difficulty"] = self.difficulty
         payload["status"] = (
             "complete" if self.completed else
             "overdue" if self.days_left < 0
             else "open"
         )
+        payload["is_due_soon"] = self.is_due_soon
         return payload
 
 def row_to_task(row):

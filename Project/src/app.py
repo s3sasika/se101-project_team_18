@@ -8,7 +8,7 @@ This module implements:
 
 The goal is to mirror the expectations from docs/charter.md without
 requiring a full template layer or external services. The app persists data
-in a local SQLite database so it can be demoed quickly on any machine.
+in a MySQL database on riku.shoshin.uwaterloo.ca.
 """
 
 from __future__ import annotations
@@ -20,21 +20,85 @@ from calendar import month_name
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional
 
-from flask import Flask, jsonify, render_template, request, url_for, make_response
-import sqlite3
+from flask import Flask, jsonify, render_template, request, url_for, make_response, session, redirect
+import pymysql
+from pymysql.cursors import DictCursor
 import io
 
 
 BASE_DIR = Path(__file__).resolve().parent
-DATABASE = BASE_DIR / "fml_tasks.db"
 DATE_FMT = "%Y-%m-%d"
+
+# MySQL Database Configuration
+DB_HOST = "riku.shoshin.uwaterloo.ca"
+DB_NAME = "SE101_Team_18"
+DB_USER = "s3sasika"
+DB_PASSWORD = "password"
 
 app = Flask(
     __name__,
     template_folder=str(BASE_DIR / "templates"),
     static_folder=str(BASE_DIR / "static"),
 )
-app.config.setdefault("DATABASE", str(DATABASE))
+app.secret_key = "fml-secret-key-change-in-production"
+
+
+# --------------------------------------------------------------------------- #
+# User/Session helpers
+
+def get_current_user_id() -> Optional[int]:
+    """Get the current logged-in user ID from session, or None if not logged in."""
+    return session.get("user_id", None)
+
+
+def is_logged_in() -> bool:
+    """Check if user is logged in."""
+    return "user_id" in session
+
+
+def login_required(f):
+    """Decorator to require login for a route."""
+    from functools import wraps
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not is_logged_in():
+            return redirect(url_for("login_page"))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+def get_user_by_username(username: str) -> Optional[dict]:
+    """Look up a user by username."""
+    conn = get_connection()
+    with conn.cursor() as cursor:
+        cursor.execute("SELECT * FROM Users WHERE username = %s", (username,))
+        user = cursor.fetchone()
+    conn.close()
+    return user
+
+
+def create_user(username: str) -> int:
+    """Create a new user and return their ID."""
+    conn = get_connection()
+    with conn.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO Users (username, created_at) VALUES (%s, NOW())",
+            (username,)
+        )
+        user_id = cursor.lastrowid
+    conn.close()
+    return user_id
+
+
+def update_last_login(user_id: int) -> None:
+    """Update the user's last login timestamp."""
+    conn = get_connection()
+    with conn.cursor() as cursor:
+        cursor.execute(
+            "UPDATE Users SET last_login = NOW() WHERE id = %s",
+            (user_id,)
+        )
+    conn.close()
 
 
 # --------------------------------------------------------------------------- #
@@ -82,69 +146,102 @@ class Task:
         return "Medium"
 
 
-def get_connection() -> sqlite3.Connection:
-    db_path = app.config.get("DATABASE", str(DATABASE))
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
-    return conn
+def get_connection():
+    """Get a MySQL database connection."""
+    return pymysql.connect(
+        host=DB_HOST,
+        user=DB_USER,
+        password=DB_PASSWORD,
+        database=DB_NAME,
+        cursorclass=DictCursor,
+        autocommit=True
+    )
 
 
-def init_db(db_path: Optional[str] = None) -> None:
-    target_db = db_path or app.config.get("DATABASE", str(DATABASE))
-    conn = sqlite3.connect(target_db)
-    with conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS tasks (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                course TEXT NOT NULL,
-                title TEXT NOT NULL,
-                task_type TEXT NOT NULL,
-                due_date TEXT NOT NULL,
-                completed INTEGER NOT NULL DEFAULT 0
-            )
-            """
-        )
-        seed_demo_data(conn)
-    conn.close()
+def init_db() -> None:
+    """Initialize database - tables should already exist from schema.sql"""
+    # Tables are created via build/schema.sql, this just verifies connection
+    try:
+        conn = get_connection()
+        conn.close()
+        print(f"Connected to MySQL database '{DB_NAME}' on {DB_HOST}")
+    except pymysql.Error as e:
+        print(f"Database connection failed: {e}")
 
 
-def row_to_task(row: sqlite3.Row) -> Task:
+def row_to_task(row: dict) -> Task:
+    """Convert a MySQL row to a Task object."""
+    # Handle due date - could be datetime object or string
+    due = row["due"]
+    if isinstance(due, str):
+        due_date = datetime.strptime(due, DATE_FMT).date()
+    elif isinstance(due, datetime):
+        due_date = due.date()
+    else:
+        due_date = due  # Already a date object
+    
+    # Extract course from item or use type as fallback
+    item = row["item"]
+    if ":" in item:
+        course = item.split(":")[0].strip()
+        title = item.split(":", 1)[1].strip()
+    else:
+        course = row["type"]
+        title = item
+    
     return Task(
         id=row["id"],
-        course=row["course"],
-        title=row["title"],
-        task_type=row["task_type"],
-        due_date=datetime.strptime(row["due_date"], DATE_FMT).date(),
-        completed=bool(row["completed"]),
+        course=course,
+        title=title,
+        task_type=row["type"],
+        due_date=due_date,
+        completed=bool(row["done"]),
     )
 
 
 def fetch_tasks(where_clause: str = "", params: Optional[Iterable] = None) -> List[Task]:
+    """Fetch tasks from MySQL database."""
+    user_id = get_current_user_id()
+    if user_id is None:
+        return []  # Not logged in, return empty list
+    
     params = params or []
     conn = get_connection()
-    query = """
-        SELECT id, course, title, task_type, due_date, completed
-        FROM tasks
+    query = f"""
+        SELECT id, userid, item, type, started, due, done
+        FROM ToDoData
+        WHERE userid = %s
     """
+    query_params = [user_id]
     if where_clause:
-        query += f" WHERE {where_clause} "
-    query += " ORDER BY due_date ASC;"
-    rows = conn.execute(query, params).fetchall()
+        query += f" AND {where_clause} "
+        query_params.extend(params)
+    query += " ORDER BY due ASC"
+    
+    with conn.cursor() as cursor:
+        cursor.execute(query, query_params)
+        rows = cursor.fetchall()
     conn.close()
     return [row_to_task(row) for row in rows]
 
 
 def get_task(task_id: int) -> Optional[Task]:
+    """Get a single task by ID."""
+    user_id = get_current_user_id()
+    if user_id is None:
+        return None  # Not logged in
+    
     conn = get_connection()
-    row = conn.execute(
-        """
-        SELECT id, course, title, task_type, due_date, completed
-        FROM tasks
-        WHERE id = ?
-        """,
-        (task_id,),
-    ).fetchone()
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT id, userid, item, type, started, due, done
+            FROM ToDoData
+            WHERE id = %s AND userid = %s
+            """,
+            (task_id, user_id),
+        )
+        row = cursor.fetchone()
     conn.close()
     return row_to_task(row) if row else None
 
@@ -158,39 +255,12 @@ def parse_due_date(value: str) -> date:
         ) from exc
 
 
-def seed_demo_data(conn: sqlite3.Connection) -> None:
-    """Populate the DB with a small, date-relative demo dataset if empty."""
-    existing = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
-    if existing:
-        return
-
-    today = date.today()
-    demo_tasks = [
-        ("CS101", "Graph Algorithms Problem Set", "Assignment", today + timedelta(days=2), False),
-        ("MATH204", "Calculus Quiz 4", "Quiz", today + timedelta(days=1), False),
-        ("ENG150", "Reading Reflection: Modern Essays", "Reading", today - timedelta(days=1), False),
-        ("BIO110", "Lab Report: Enzyme Kinetics", "Lab", today + timedelta(days=7), False),
-        ("CS101", "Weekly Coding Lab", "Lab", today, True),
-        ("HIST210", "Research Outline on Industrial Revolution", "Project", today + timedelta(days=5), False),
-        ("PSY201", "Group Presentation Slides", "Presentation", today + timedelta(days=9), False),
-        ("MATH204", "Office Hours Prep", "Prep", today + timedelta(days=3), True),
-        ("CS101", "Midterm Exam", "Exam", today + timedelta(days=12), False),
-        ("STAT330", "Data Analysis Project Milestone", "Project", today + timedelta(days=15), False),
-    ]
-
-    conn.executemany(
-        """
-        INSERT INTO tasks (course, title, task_type, due_date, completed)
-        VALUES (?, ?, ?, ?, ?)
-        """,
-        [
-            (course, title, task_type, due_date.isoformat(), int(completed))
-            for course, title, task_type, due_date, completed in demo_tasks
-        ],
-    )
-
-
 def upsert_task(payload: dict, task_id: Optional[int] = None) -> Task:
+    """Create or update a task in MySQL."""
+    user_id = get_current_user_id()
+    if user_id is None:
+        raise ValueError("Must be logged in to create/update tasks")
+    
     required_fields = {"course", "title", "task_type", "due_date"}
     missing = required_fields - payload.keys()
     if task_id is None and missing:
@@ -199,54 +269,85 @@ def upsert_task(payload: dict, task_id: Optional[int] = None) -> Task:
     due_date = (
         parse_due_date(payload["due_date"]) if "due_date" in payload else None
     )
-    completed = int(bool(payload.get("completed", False)))
+    completed = bool(payload.get("completed", False))
 
     conn = get_connection()
-    with conn:
+    with conn.cursor() as cursor:
         if task_id is None:
-            cursor = conn.execute(
+            # Create new task - combine course and title into item
+            item = f"{payload['course']}: {payload['title']}"
+            cursor.execute(
                 """
-                INSERT INTO tasks (course, title, task_type, due_date, completed)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO ToDoData (userid, item, type, started, due, done)
+                VALUES (%s, %s, %s, NOW(), %s, %s)
                 """,
                 (
-                    payload["course"],
-                    payload["title"],
+                    user_id,
+                    item,
                     payload["task_type"],
-                    due_date.isoformat(),
-                    completed,
+                    due_date,
+                    datetime.now() if completed else None,
                 ),
             )
             task_id = cursor.lastrowid
         else:
+            # Update existing task
             fields = []
             params = []
-            for key in ("course", "title", "task_type", "completed"):
-                if key in payload:
-                    fields.append(f"{key} = ?")
-                    params.append(payload[key])
+            
+            if "course" in payload and "title" in payload:
+                item = f"{payload['course']}: {payload['title']}"
+                fields.append("item = %s")
+                params.append(item)
+            elif "title" in payload:
+                # Just update title part
+                existing = get_task(task_id)
+                if existing:
+                    item = f"{existing.course}: {payload['title']}"
+                    fields.append("item = %s")
+                    params.append(item)
+            
+            if "task_type" in payload:
+                fields.append("type = %s")
+                params.append(payload["task_type"])
+            
             if "due_date" in payload:
-                fields.append("due_date = ?")
-                params.append(due_date.isoformat())
+                fields.append("due = %s")
+                params.append(due_date)
+            
+            if "completed" in payload:
+                fields.append("done = %s")
+                params.append(datetime.now() if payload["completed"] else None)
+            
             if not fields:
                 raise ValueError("No valid fields to update.")
-            params.append(task_id)
-            conn.execute(
-                f"UPDATE tasks SET {', '.join(fields)} WHERE id = ?",
+            
+            params.extend([task_id, user_id])
+            cursor.execute(
+                f"UPDATE ToDoData SET {', '.join(fields)} WHERE id = %s AND userid = %s",
                 params,
             )
     conn.close()
     task = get_task(task_id)
-    assert task is not None  # Should never happen if upsert succeeded.
+    assert task is not None
     return task
 
 
 def delete_task(task_id: int) -> bool:
+    """Delete a task from MySQL."""
+    user_id = get_current_user_id()
+    if user_id is None:
+        return False  # Not logged in
+    
     conn = get_connection()
-    with conn:
-        result = conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    with conn.cursor() as cursor:
+        cursor.execute(
+            "DELETE FROM ToDoData WHERE id = %s AND userid = %s",
+            (task_id, user_id)
+        )
+        deleted = cursor.rowcount > 0
     conn.close()
-    return result.rowcount > 0
+    return deleted
 
 
 # --------------------------------------------------------------------------- #
@@ -465,7 +566,7 @@ def remove_task(task_id: int):
 
 
 def _tasks_for_exact_date(target_date: date) -> List[Task]:
-    return fetch_tasks("DATE(due_date) = ?", (target_date.isoformat(),))
+    return fetch_tasks("DATE(due) = %s", (target_date.isoformat(),))
 
 
 def _date_filter_route(target_date: date, label: str):
@@ -488,7 +589,7 @@ def tasks_tomorrow():
 
 
 def upcoming_tasks(limit: int = 3) -> List[Task]:
-    tasks = fetch_tasks("completed = 0")
+    tasks = fetch_tasks("done IS NULL")
     return [task for task in tasks if task.days_left >= 0][:limit]
 
 
@@ -507,6 +608,9 @@ def dashboard():
 
 @app.route("/", methods=["GET"])
 def home():
+    if not is_logged_in():
+        return redirect(url_for("login_page"))
+    
     tasks = fetch_tasks()
     payload = dashboard_payload(tasks)
     today_data = _date_filter_route(date.today(), "today")
@@ -525,11 +629,15 @@ def home():
         upcoming=upcoming,
         countdown_target=countdown_target,
         active_page="home",
+        current_user=session.get("username"),
     )
 
 
 @app.route("/pages/tasks", methods=["GET"])
 def tasks_page():
+    if not is_logged_in():
+        return redirect(url_for("login_page"))
+    
     tasks = fetch_tasks()
     summary = {
         "total": len(tasks),
@@ -553,11 +661,15 @@ def tasks_page():
         status_mix=status_mix,
         type_mix=type_mix,
         active_page="tasks",
+        current_user=session.get("username"),
     )
 
 
 @app.route("/calendar", methods=["GET"])
 def calendar_page():
+    if not is_logged_in():
+        return redirect(url_for("login_page"))
+    
     tasks = fetch_tasks()
     year = request.args.get("year", type=int)
     month = request.args.get("month", type=int)
@@ -585,11 +697,15 @@ def calendar_page():
         previous_month=previous_month,
         next_month=next_month,
         active_page="calendar",
+        current_user=session.get("username"),
     )
 
 
 @app.route("/admin", methods=["GET"])
 def admin_page():
+    if not is_logged_in():
+        return redirect(url_for("login_page"))
+    
     tasks = fetch_tasks()
     payload = dashboard_payload(tasks)
     type_mix = aggregate_by(tasks, lambda task: task.task_type.title())
@@ -610,6 +726,7 @@ def admin_page():
         due_this_week=due_this_week,
         recent_activity=recent_activity,
         active_page="admin",
+        current_user=session.get("username"),
     )
 
 
@@ -619,6 +736,7 @@ def _render_auth_page(mode: str, message: Optional[str] = None, form_data: Optio
         mode=mode,
         message=message,
         form_data=form_data or {},
+        current_user=session.get("username"),
         active_page="auth",
     )
 
@@ -627,32 +745,61 @@ def _render_auth_page(mode: str, message: Optional[str] = None, form_data: Optio
 def login_page():
     if request.method == "GET":
         return _render_auth_page("login")
-    email = request.form.get("email", "").strip()
-    message = (
-        "Login submitted. This preview stores credentials after the database is wired up."
-        if email
-        else "Please provide your school email to continue."
-    )
-    return _render_auth_page("login", message=message, form_data={"email": email})
+    
+    username = request.form.get("email", "").strip()  # Using email field as username
+    
+    if not username:
+        return _render_auth_page("login", message="Please enter your username.", form_data={"email": username})
+    
+    # Look up user
+    user = get_user_by_username(username)
+    
+    if user:
+        # User exists - log them in
+        session["user_id"] = user["id"]
+        session["username"] = user["username"]
+        update_last_login(user["id"])
+        return redirect(url_for("home"))
+    else:
+        return _render_auth_page(
+            "login", 
+            message=f"User '{username}' not found. Please sign up first.",
+            form_data={"email": username}
+        )
 
 
 @app.route("/auth/signup", methods=["GET", "POST"])
 def signup_page():
     if request.method == "GET":
         return _render_auth_page("signup")
-    email = request.form.get("email", "").strip()
+    
+    username = request.form.get("email", "").strip()  # Using email field as username
     name = request.form.get("name", "").strip()
-    message = (
-        "Account created (preview). We'll finalize this flow once persistence is enabled."
-        if email and name
-        else "Name and email are required to start your workspace."
-    )
-    return _render_auth_page("signup", message=message, form_data={"email": email, "name": name})
+    
+    if not username:
+        return _render_auth_page("signup", message="Username is required.", form_data={"email": username, "name": name})
+    
+    # Check if user already exists
+    existing_user = get_user_by_username(username)
+    if existing_user:
+        return _render_auth_page(
+            "signup", 
+            message=f"User '{username}' already exists. Please log in instead.",
+            form_data={"email": username, "name": name}
+        )
+    
+    # Create new user
+    user_id = create_user(username)
+    session["user_id"] = user_id
+    session["username"] = username
+    
+    return redirect(url_for("home"))
 
 
 @app.route("/auth/logout", methods=["POST", "GET"])
 def logout_page():
-    return _render_auth_page("logout", message="You have been signed out (front-end only).")
+    session.clear()
+    return _render_auth_page("logout", message="You have been signed out successfully.")
 
 
 @app.route("/export/<string:fmt>", methods=["GET"])
@@ -671,6 +818,9 @@ def export_tasks(fmt: str):
 
 @app.route("/progress", methods=["GET"])
 def progress_page():
+    if not is_logged_in():
+        return redirect(url_for("login_page"))
+    
     tasks = fetch_tasks()
     payload = dashboard_payload(tasks)
     breakdown = course_breakdown(tasks)
@@ -693,11 +843,15 @@ def progress_page():
         difficulty_mix=difficulty_mix,
         compare_data=compare_data,
         active_page="progress",
+        current_user=session.get("username"),
     )
 
 
 @app.route("/reports/monthly", methods=["GET"])
 def monthly_report_page():
+    if not is_logged_in():
+        return redirect(url_for("login_page"))
+    
     tasks = fetch_tasks()
     report = monthly_report(tasks)
     monthly_totals = [
@@ -709,6 +863,7 @@ def monthly_report_page():
         report=report,
         monthly_totals=monthly_totals,
         active_page="reports",
+        current_user=session.get("username"),
     )
 
 
@@ -716,12 +871,12 @@ def create_app(test_config: Optional[dict] = None) -> Flask:
     """Application factory for tests."""
     if test_config:
         app.config.update(test_config)
-    init_db(app.config.get("DATABASE"))
+    init_db()
     return app
 
 
-# Initialize DB when module is imported so standalone `flask run` works.
-init_db(str(DATABASE))
+# Initialize DB connection when module is imported
+init_db()
 
 
 if __name__ == "__main__":
