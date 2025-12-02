@@ -26,6 +26,15 @@ def create_app(username, password):
 
     return app
 
+"""
 if __name__ == "__main__":
-    app = create_app(username="s3sasika", password="password")
+    app = create_app(username="[redacted]", password="[redacted]")
     app.run(debug=True)
+"""
+
+def create_app_render():
+    username = os.getenv("DB_USERNAME")
+    password = os.getenv("DB_PASSWORD")
+    return create_app(username, password)
+
+app = create_app_render() 

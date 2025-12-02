@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: se101-team18-flask-app
+    env: python
+    rootDir: Project
+    plan: free
+
+    buildCommand: |
+      pip install -r docs/python_requirements.txt
+
+    startCommand: |
+      gunicorn src.backend.app:app
+
+    envVars:
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
